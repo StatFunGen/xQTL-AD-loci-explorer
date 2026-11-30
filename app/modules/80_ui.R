@@ -893,7 +893,7 @@ ui <- page_navbar(
       p("Tiers are set for each variant, target gene and context, and a gene takes its best one across the whole release, ",
         "so a gene linked to several loci shows the same tier at each. T1 to T5 need localized cis-xQTL support; genes ",
         "implicated only by trans-xQTL are shown for reference, because distal effects make locus-to-gene assignment ambiguous."),
-      p("AD GWAS credible sets (CS) come from SuSiE-rss. xQTL credible sets come from single-context SuSiE, regional fSuSiE, ",
+      p("AD GWAS credible sets (CS) come from SuSiE-rRSS. xQTL credible sets come from single-context SuSiE, regional fSuSiE, ",
         "and multi-context or multi-gene mvSuSiE. A 95% CS overlap means at least one variant shared by an AD GWAS 95% CS and an ",
         "xQTL 95% CS. CoS support means AD and a cis molecular trait of the gene share a 95% colocalization set (CoS) from ColocBoost. ",
         "Gene-level TWAS, Mendelian randomization (MR) and causal TWAS (cTWAS) follow the regulome-wide association companion study. ",

@@ -172,7 +172,7 @@ SummarizeTable<-function(res_adx,
   
   ## Tier rules (Oct 2026), assigned per variant, gene and group.
   ## Evidence:
-  ##  AD GWAS credible set (CS): SuSiE-rss, used at 95% coverage only.
+  ##  AD GWAS credible set (CS): SuSiE-rRSS, used at 95% coverage only.
   ##  xQTL CS: single-context, multi-context or multi-gene fine-mapping, or fSuSiE.
   ##  CoS: ColocBoost AD-xQTL colocalization, or SuSiE-coloc where ColocBoost did not run.
 ##      Epigenomic evidence (fSuSiE credible sets and colocalization: methylation, histone, snATAC) supports the locus only
