@@ -30,4 +30,4 @@ published here.
 Derived from ADSP/NIAGADS study data. Use of the underlying controlled-access
 resources is governed by their own data use terms.
 
-GWAS credible sets in this build were fine-mapped with SuSiE-RSS EB-mix. Colocalization evidence includes the tpQTL and CUIMC1 eQTL ColocBoost export, trans-xQTL-only colocalization and transmap AD-target colocalization. Trans fine-mapping is limited to the selected single-context set (FunGen_xQTL.trans.exported.toploci); genome-wide trans-eGene, trans-hotspot, trans pQTL and trans gpQTL fine-mapping are not included. See `../README.md` for what differs between the builds.
+GWAS credible sets in this build were fine-mapped with SuSiE-rRSS (EB-mix run). Colocalization evidence includes the tpQTL and CUIMC1 eQTL ColocBoost export, trans-xQTL-only colocalization and transmap AD-target colocalization. Trans fine-mapping is limited to the selected single-context set (FunGen_xQTL.trans.exported.toploci); genome-wide trans-eGene, trans-hotspot, trans pQTL and trans gpQTL fine-mapping are not included. See `../README.md` for what differs between the builds.

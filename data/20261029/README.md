@@ -24,7 +24,7 @@ syn69865823), or available on request: open an issue on this repository.
 Derived from ADSP/NIAGADS study data. Use of the underlying controlled-access
 resources is governed by their own data use terms.
 
-GWAS credible sets come from the final SuSiE-RSS EB-mix run of the eight AD GWAS
+GWAS credible sets come from the final SuSiE-rRSS EB-mix run of the eight AD GWAS
 studies (R4_L10). LD among AD variants is computed during the build from the
 ADSP R4 EUR LD sketch, in 2 Mb windows. Evidence tiers follow the T1-T6
 definitions in the repository README. TransMap colocalization counts as trans

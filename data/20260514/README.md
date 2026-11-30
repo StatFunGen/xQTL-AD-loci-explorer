@@ -10,4 +10,4 @@ script.
 The Explorer serves the 20261002 build in `../20261002`; this directory is kept
 for reference and comparison.
 
-GWAS credible sets in this build were fine-mapped with SuSiE-RSS version 1. See `../README.md` for what differs between the builds.
+GWAS credible sets in this build were fine-mapped with SuSiE-rRSS (version 1 run). See `../README.md` for what differs between the builds.
