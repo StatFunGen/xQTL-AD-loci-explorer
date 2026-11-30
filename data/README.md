@@ -25,7 +25,7 @@ studies were fine-mapped, and in one added evidence source.
 | | 20260514 (202605) | 20260917 (202609) |
 |---|---|---|
 | GWAS studies | the same eight | the same eight, in the current format |
-| GWAS fine-mapping | SuSiE-RSS version 1 | SuSiE-RSS EB-mix |
+| GWAS fine-mapping | SuSiE-rRSS, version 1 run | SuSiE-rRSS, EB-mix run |
 | colocalization | as in that release | adds transmap colocalization |
 
 The credible sets were recomputed with a different method rather than simply
@@ -76,7 +76,7 @@ The added colocalizations define 4 new loci, merge 5 earlier loci into 2, and ch
 
 | | 20261022 | 20261028 |
 |---|---|---|
-| GWAS fine-mapping | SuSiE-RSS EB-mix, earlier R4 run | SuSiE-RSS EB-mix, final R4_L10 run |
+| GWAS fine-mapping | SuSiE-rRSS, earlier R4 EB-mix run | SuSiE-rRSS, final R4_L10 EB-mix run |
 | locus p-value filter | p < 1e-5 | none; loci carry a GWAS p-value band instead |
 | LD for merging sets | precomputed LD blocks | computed during the build from the ADSP R4 EUR LD sketch, 2 Mb windows |
 | T4 | CoS plus a matching xQTL 95% CS of the same gene | CoS plus an xQTL 95% CS of the same gene and context sharing at least one variant with the CoS |

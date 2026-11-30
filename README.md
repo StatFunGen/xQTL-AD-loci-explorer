@@ -271,8 +271,8 @@ by two neighbouring ones.
 
 The locus set is imported, not derived here: GWAS fine-mapping is run upstream
 and is not repeated by this pipeline. The credible sets behind the current
-build come from eight AD GWAS studies fine-mapped with SuSiE-RSS EB-mix (the
-final R4_L10 run); the earlier 20260514 release used SuSiE-RSS version 1 on the same studies, which is
+build come from eight AD GWAS studies fine-mapped with SuSiE-rRSS (the final
+R4_L10 EB-mix run); the earlier 20260514 release used the SuSiE-rRSS version 1 run on the same studies, which is
 why the two are not nested (see `data/README.md`).
 At startup the build scans the registry
 for the analysis methods that point at per-context top-loci files and reports
@@ -396,7 +396,7 @@ files.
 Tiers T1–T5 need localized cis-xQTL support; genes implicated only by trans-xQTL
 are reported for reference. TransMap trans colocalization (TransMap × AD, and the genome-wide TransMap
 xQTL-only results overlapped with the AD loci) counts as trans xQTL support for a
-locus (discovery) but not toward gene tiers. AD GWAS credible sets (CS) come from SuSiE-rss.
+locus (discovery) but not toward gene tiers. AD GWAS credible sets (CS) come from SuSiE-rRSS.
 Gene-level xQTL credible sets come from single-context SuSiE and
 multi-context or multi-gene mvSuSiE. A 95% CS overlap is at least one variant
 shared by an AD GWAS 95% CS and an xQTL 95% CS. CoS support is AD and a cis
