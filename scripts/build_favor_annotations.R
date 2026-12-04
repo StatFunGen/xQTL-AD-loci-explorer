@@ -19,6 +19,11 @@ d <- x[, .(chr = sub("^chr", "", chr), pos = as.integer(pos), allele1, allele2,
 d[, key := paste(chr, pos, mapply(function(a, b) paste(sort(c(a, b), method = "radix"), collapse = ":"), allele1, allele2, USE.NAMES = FALSE), sep = ":")]
 dup <- d[duplicated(key), key]
 if (length(dup)) stop(length(dup), " duplicated variant keys, e.g. ", dup[1])
+## gene symbols only: drop FAVOR transcript/HGVS detail and distances in parentheses, e.g. CNN2(ENST...:c.*177T>G) -> CNN2
+clean_gene <- function(g) vapply(g, function(x) { if (is.na(x)) return(NA_character_)
+  y <- unique(trimws(strsplit(gsub("\\([^)]*\\)", "", x), "[,;]")[[1]])); y <- y[nzchar(y)]
+  if (length(y)) paste(y, collapse = ", ") else NA_character_ }, "", USE.NAMES = FALSE)
+d[, gene := clean_gene(gene)]
 d[favor_found == FALSE, `:=`(region = NA, cadd_phred = NA, verphcons = NA, gene = NA)]
 fwrite(d[, .(key, favor_found, region, cadd_phred, verphcons, gene)], out)
 cat("wrote", out, "\n")
