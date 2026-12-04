@@ -105,3 +105,31 @@ N_VAR_RELEASE <- local({
   if (is.na(n)) "" else format(n, big.mark = ",")
 })
 n_loci_qtl   <- length(unique(dat$ADlocus[!is.na(dat$gene) & dat$gene != ""]))
+
+# FAVOR variant annotation for the Locus page table. Display only: never used for loci, support, tiers or counts.
+# Built by scripts/build_favor_annotations.R; key is chr:pos plus the two alleles in byte order (radix sort, not ref/alt).
+FAVOR <- local({
+  f <- file.path("data_aux", "favor_variant_annotations.csv.gz")
+  if (!file.exists(f)) { warning("no FAVOR annotation file; the Locus page shows no annotation columns"); return(NULL) }
+  a <- readr::read_csv(f, show_col_types = FALSE, progress = FALSE, col_types = readr::cols(key = "c", favor_found = "l",
+    region = "c", cadd_phred = "d", verphcons = "d", gene = "c"))
+  if (anyDuplicated(a$key)) stop("duplicated variant keys in ", f)
+  a
+})
+favor_key <- function(vid) vapply(strsplit(sub("^chr", "", as.character(vid)), ":", fixed = TRUE), function(p)
+  if (length(p) < 4) NA_character_ else paste(p[1], p[2], paste(sort(p[3:4], method = "radix"), collapse = ":"), sep = ":"), "")
+favor_lookup <- function(vid) if (is.null(FAVOR)) NULL else FAVOR[match(favor_key(vid), FAVOR$key), , drop = FALSE]
+FAVOR_CODING <- c("exonic", "splicing", "exonic;splicing")
+if (!is.null(FAVOR)) local({ k <- unique(favor_key(dat$variant_ID))
+  message(sprintf("FAVOR: %d of %d app variants annotated; %d not in the FAVOR file", sum(k %in% FAVOR$key[FAVOR$favor_found]), length(k), sum(!k %in% FAVOR$key))) })
+favor_cols <- function(tb, fa) {
+  if (is.null(fa)) return(tb)
+  ok <- fa$favor_found %in% TRUE; esc <- htmltools::htmlEscape; dash <- "\u2014"
+  tb$Region <- ifelse(ok, ifelse(is.na(fa$region), dash, esc(fa$region)), '<span style="opacity:.6">not annotated</span>')
+  tb$CADD <- ifelse(ok, round(fa$cadd_phred, 1), NA_real_)
+  tb$Conservation <- ifelse(ok & !is.na(fa$verphcons), sprintf('<span title="vertebrate phastCons %.3f">%s</span>', fa$verphcons,
+    ifelse(fa$verphcons > 0.5, "High", "Low")), dash)
+  tb$`GENCODE gene` <- ifelse(ok & !is.na(fa$gene), esc(fa$gene), dash)
+  tb
+}
+
