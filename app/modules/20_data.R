@@ -107,7 +107,7 @@ N_VAR_RELEASE <- local({
 n_loci_qtl   <- length(unique(dat$ADlocus[!is.na(dat$gene) & dat$gene != ""]))
 
 # FAVOR variant annotation for the Locus page table. Display only: never used for loci, support, tiers or counts.
-# Built by scripts/build_favor_annotations.R; key is chr:pos:allele_min:allele_max (alleles sorted, not ref/alt).
+# Built by scripts/build_favor_annotations.R; key is chr:pos plus the two alleles in byte order (radix sort, not ref/alt).
 FAVOR <- local({
   f <- file.path("data_aux", "favor_variant_annotations.csv.gz")
   if (!file.exists(f)) { warning("no FAVOR annotation file; the Locus page shows no annotation columns"); return(NULL) }
@@ -117,7 +117,7 @@ FAVOR <- local({
   a
 })
 favor_key <- function(vid) vapply(strsplit(sub("^chr", "", as.character(vid)), ":", fixed = TRUE), function(p)
-  if (length(p) < 4) NA_character_ else paste(p[1], p[2], min(p[3], p[4]), max(p[3], p[4]), sep = ":"), "")
+  if (length(p) < 4) NA_character_ else paste(p[1], p[2], paste(sort(p[3:4], method = "radix"), collapse = ":"), sep = ":"), "")
 favor_lookup <- function(vid) if (is.null(FAVOR)) NULL else FAVOR[match(favor_key(vid), FAVOR$key), , drop = FALSE]
 FAVOR_CODING <- c("exonic", "splicing", "exonic;splicing")
 if (!is.null(FAVOR)) local({ k <- unique(favor_key(dat$variant_ID))

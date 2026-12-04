@@ -12,10 +12,11 @@ x <- fread(a[1], sep = "\t", quote = "", colClasses = "character")
 ## FAVOR writes empty values as the text "" (two quote marks); treat those, "." and NA as missing
 blank <- function(v) { v <- gsub('^"|"$', "", v); v[v %in% c("", ".", "NA")] <- NA; v }
 num <- function(v) suppressWarnings(as.numeric(blank(v)))
-d <- x[, .(chr = sub("^chr", "", chr), pos = as.integer(pos), a_min = pmin(allele1, allele2), a_max = pmax(allele1, allele2),
+d <- x[, .(chr = sub("^chr", "", chr), pos = as.integer(pos), allele1, allele2,
            favor_found = blank(FAVOR_found) %in% "1", region = blank(FAVOR_genecode_comprehensive_category),
            cadd_phred = num(FAVOR_cadd_phred), verphcons = num(FAVOR_verphcons), gene = blank(FAVOR_genecode_comprehensive_info))]
-d[, key := paste(chr, pos, a_min, a_max, sep = ":")]
+## alleles ordered by byte value (radix sort), so the key does not depend on the locale
+d[, key := paste(chr, pos, mapply(function(a, b) paste(sort(c(a, b), method = "radix"), collapse = ":"), allele1, allele2, USE.NAMES = FALSE), sep = ":")]
 dup <- d[duplicated(key), key]
 if (length(dup)) stop(length(dup), " duplicated variant keys, e.g. ", dup[1])
 d[favor_found == FALSE, `:=`(region = NA, cadd_phred = NA, verphcons = NA, gene = NA)]

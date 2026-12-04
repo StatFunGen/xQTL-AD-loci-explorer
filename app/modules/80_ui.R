@@ -29,8 +29,8 @@ explore_sidebar <- sidebar(
 # ---- UI --------------------------------------------------------------------
 COLTIPS <- c(
   Region = "Where the variant sits relative to genes and transcripts (FAVOR, GENCODE). Shown for reference; not used for loci or tiers.",
-  CADD = "CADD PHRED score from FAVOR: predicted harmfulness of the variant. 20 or more is the top 1% genome wide. Blank when not scored.",
-  Conservation = "Vertebrate phastCons from FAVOR. High means above 0.5; hover for the score. A dash means no score, not low conservation.",
+  CADD = "CADD PHRED score from FAVOR: ranks predicted deleteriousness; 20 or more is roughly the top 1% of possible substitutions. A ranking, not established disease causality. Blank when not scored.",
+  Conservation = "Vertebrate phastCons from FAVOR. High means above 0.5, a descriptive cutoff; hover for the score. A dash means no score, not low conservation.",
   `GENCODE gene` = "Gene the variant sits in or near by position (FAVOR, GENCODE). A positional annotation, not an inferred target gene.",
   Locus = "AD locus of this row. Labels are numbered within this release and can change between releases.",
   Gene = "Target gene of the variant at this locus. Opens Open Targets in a new tab.",
@@ -456,8 +456,8 @@ ui <- page_navbar(
           div(class = "dc-figc", "One row per variant and target gene pair. Every variant at this locus with xQTL evidence for a gene ",
               "gets its own row, so the variant in a row is not necessarily the lead variant."),
           div(class = "dc-exp", downloadLink("dl_locus_tbl", "CSV", class = "dc-btn"))),
-        radioButtons("locus_var_filter", info("Show variants", "Coding only keeps variants in protein-coding exons or splice sites; CADD 20 or more keeps variants predicted in the top 1% most harmful (FAVOR). Filters change only the rows shown here, not loci, support or tiers."),
-        inline = TRUE, choices = c("All" = "all", "Coding only" = "coding", "CADD \u2265 20" = "cadd20"), selected = "all"),
+        radioButtons("locus_var_filter", info("Show variants", "Exonic/splicing keeps variants FAVOR places in an exon or at a splice site (GENCODE). CADD 20 or more keeps variants in roughly the top 1% of predicted deleteriousness, using the unrounded score; this is a ranking, not proof of disease effect. Filters change only the rows shown here, not loci, support or tiers."),
+        inline = TRUE, choices = c("All" = "all", "Exonic/splicing" = "coding", "CADD \u2265 20" = "cadd20"), selected = "all"),
       withSpinner(DTOutput("locus_tbl"), type = 8, color = "#2c7fb8", size = 0.6),
         div(class = "dc-note", style = "margin-top:10px",
           tags$b("Reading the table. "),
