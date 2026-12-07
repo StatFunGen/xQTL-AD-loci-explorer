@@ -833,8 +833,16 @@ observeEvent(input$locus_prev, {
       div(class = "locus-id", "pipeline ID ", tags$code(loc)),
       uiOutput("gene_note"))
   })
+  observeEvent(selected_locus(), updateRadioButtons(session, "locus_var_filter", selected = "all"), ignoreInit = TRUE)
   output$locus_tbl <- renderDT({
     d <- dat[dat$ADlocus == selected_locus(), ]
+    # FAVOR annotation, display only; the filter changes only the rows shown here
+    fa <- favor_lookup(d$variant_ID)
+    flt <- input$locus_var_filter; if (is.null(flt)) flt <- "all"
+    if (!is.null(fa) && flt != "all") {
+      keep <- if (flt == "coding") fa$region %in% FAVOR_CODING else (!is.na(fa$cadd_phred) & fa$cadd_phred >= 20)
+      d <- d[keep, , drop = FALSE]; fa <- fa[keep, , drop = FALSE]
+    }
     .rs <- as.character(d$rsid)
     .rs_html <- vapply(seq_along(.rs), function(i) {
       if (is.na(.rs[i]) || !grepl("^rs[0-9]+$", .rs[i])) return(if (is.na(.rs[i])) "" else .rs[i])
@@ -842,10 +850,10 @@ observeEvent(input$locus_prev, {
                      '<a class="ext-link" target="_blank" rel="noopener" title="View this variant in NIAGADS GenomicsDB" href="%s">NIAGADS&#8599;</a>'),
               .rs[i], .rs[i], gdb_variant_url(d$variant_ID[i], .rs[i]))
     }, character(1))
-    datatable(tibble(Gene = d$gene, rsID = .rs_html, Sig = sig_badge(d$significance),
+    datatable(favor_cols(tibble(Gene = d$gene, rsID = .rs_html, Sig = sig_badge(d$significance),
         `Gene tier` = conf_badge(d$top_confidence), `xQTL PIP` = round(d$xqtl_max_inclusion,3),
         `TWAS z` = round(d$max_twas_z,2), `TWAS context` = ds_relabel(d$max_twas_ctx), `Cell types` = d$ct_dots,
-        `Ordered contexts` = ds_relabel(d$ordered_contexts)),
+        `Ordered contexts` = ds_relabel(d$ordered_contexts)), fa),
       escape = FALSE, rownames = FALSE, options = list(dom = "lrtip", pageLength = 15, scrollX = TRUE, headerCallback = hdr_js, columnDefs = link_defs(0)),
       class = "display compact hover")
   }, server = TRUE)
