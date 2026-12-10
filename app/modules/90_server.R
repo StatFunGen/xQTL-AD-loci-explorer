@@ -416,7 +416,7 @@ output$p_trans <- renderPlot({
   })
 
   output$dl_gene_sum <- downloadHandler(
-    filename = function() "AD_loci_gene_summary_20261102.csv",
+    filename = function() "AD_loci_gene_summary_20261210.csv",
     content  = function(f) {
       g <- gene_summary(); if (is.null(g)) g <- data.frame()
       g$.tr <- NULL
@@ -859,7 +859,7 @@ observeEvent(input$locus_prev, {
   }, server = TRUE)
 
   output$dl_locus_tbl <- downloadHandler(
-    filename = function() sprintf("AD_locus_%s_genes_evidence_20261102.csv", gsub("[^A-Za-z0-9]+", "_", selected_locus())),
+    filename = function() sprintf("AD_locus_%s_genes_evidence_20261210.csv", gsub("[^A-Za-z0-9]+", "_", selected_locus())),
     content  = function(f) .prov_csv(dat[dat$ADlocus == selected_locus(), , drop = FALSE], f,
                                      paste("genes and evidence at", selected_locus())))
 
@@ -1169,14 +1169,14 @@ observeEvent(input$locus_prev, {
       if (!file.exists(path)) stop(sprintf("%s is not in this copy of the app", basename(path)))
       if (!isTRUE(file.copy(path, f, overwrite = TRUE))) stop(sprintf("could not copy %s", basename(path)))
     })
-  output$dlf_genepos <- .dl_file("gene_positions.csv", "gene_coordinates_GRCh38_20261102.csv")
-  output$dlf_dict    <- .dl_file("data_dictionary.csv", "AD_loci_data_dictionary_20261102.csv")
+  output$dlf_genepos <- .dl_file("gene_positions.csv", "gene_coordinates_GRCh38_20261210.csv")
+  output$dlf_dict    <- .dl_file("data_dictionary.csv", "AD_loci_data_dictionary_20261210.csv")
   ## locus summary is written from the loaded locus table so it always matches this release
   .locsum_df <- function() { t <- locus_table
     data.frame(AD_locus = t$ADlocus, region = t$region, chr = t$chr, lead_variant = t$lead, best_tier = t$best,
                top_gene = t$top_gene, cell_types = t$cells, modalities = t$mods, n_genes = t$n_genes,
                n_records = t$n_rows, stringsAsFactors = FALSE) }
-  output$dlf_locsum <- downloadHandler(filename = function() "AD_locus_summary_20261102.csv",
+  output$dlf_locsum <- downloadHandler(filename = function() "AD_locus_summary_20261210.csv",
     content = function(f) utils::write.csv(.locsum_df(), f, row.names = FALSE))
   ## reference files for linking from NIAGADS, written from the loaded data so they match this release
   .ref_loci <- function() { r <- locus_registry
@@ -1210,11 +1210,11 @@ observeEvent(input$locus_prev, {
                     explorer_locus_url = paste0(EXPLORER_URL, "?region=", locus_registry$region[i]),
                     stringsAsFactors = FALSE)
     v[order(v$chr, v$pos, v$ad_locus_id), ] }
-  output$dlf_ref_loci     <- downloadHandler(filename = function() "AD_loci_list_20261102.csv",
+  output$dlf_ref_loci     <- downloadHandler(filename = function() "AD_loci_list_20261210.csv",
     content = function(f) utils::write.csv(.ref_loci(), f, row.names = FALSE))
-  output$dlf_ref_genes    <- downloadHandler(filename = function() "AD_locus_genes_20261102.csv",
+  output$dlf_ref_genes    <- downloadHandler(filename = function() "AD_locus_genes_20261210.csv",
     content = function(f) utils::write.csv(.ref_genes(), f, row.names = FALSE))
-  output$dlf_ref_variants <- downloadHandler(filename = function() "AD_locus_variants_reference_20261102.csv",
+  output$dlf_ref_variants <- downloadHandler(filename = function() "AD_locus_variants_reference_20261210.csv",
     content = function(f) utils::write.csv(.ref_variants(), f, row.names = FALSE))
   lt_term <- reactiveVal("")
   observeEvent(input$lt_qgo,   lt_term(trimws(input$lt_q %||% "")))
@@ -1333,7 +1333,7 @@ observeEvent(input$locus_prev, {
   })
 
   output$dl_loci_csv <- downloadHandler(
-    filename = function() "AD_loci_overview_20261102.csv",
+    filename = function() "AD_loci_overview_20261210.csv",
     content  = function(f) {
       t <- loci_view()
       o <- data.frame(ADlocus = t$ADlocus, region = t$region, lead_variant = t$lead,
@@ -1376,7 +1376,7 @@ observeEvent(input$locus_prev, {
   })
 
   output$dl_figB_csv <- downloadHandler(
-    filename = function() "cell_type_by_tier_20261102.csv",
+    filename = function() "cell_type_by_tier_20261210.csv",
     content  = function(f) {
       m <- ctx_tier_counts
       o <- data.frame(cell_type = rownames(m), m, total = rowSums(m),
@@ -2187,7 +2187,7 @@ output$gp_matrix <- renderUI({
   }
 
   # ---- P2.14 / P2.15 provenance ------------------------------------------
-  .rel_lab  <- if (exists("RELEASE_LABEL")) as.character(RELEASE_LABEL) else "2026-11-02"
+  .rel_lab  <- if (exists("RELEASE_LABEL")) as.character(RELEASE_LABEL) else "2026-12-10"
   .bld_lab  <- if (exists("BUILD_LABEL")) as.character(BUILD_LABEL) else "GRCh38"
   .cite_txt <- "The Alzheimer Disease Functional Genomics (FunGen-AD) Consortium. Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling."
   .cur_q <- function() {
