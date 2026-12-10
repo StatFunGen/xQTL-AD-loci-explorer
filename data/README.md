@@ -1,6 +1,6 @@
 # Released tables
 
-Seven builds are published here. They are kept in separate directories because the
+Eight builds are published here. They are kept in separate directories because the
 same workbook filename has been used across builds, and the `202605` / `202609`
 suffix is the build version of the summary script, not the number of loci.
 
@@ -12,7 +12,8 @@ suffix is the build version of the summary script, not the number of loci.
 | 20261022/ | earlier release | unified_AD_loci_xQTL_summary_20261022.xlsx | 5,874 | 196 |
 | 20261028/ | earlier release | unified_AD_loci_xQTL_summary_20261028.xlsx | - | - |
 | 20261029/ | earlier release | unified_AD_loci_xQTL_summary_20261029.xlsx | - | - |
-| 20261102/ | current release, shown in the Explorer | unified_AD_loci_xQTL_summary_20261102.xlsx | - | - |
+| 20261102/ | earlier release | unified_AD_loci_xQTL_summary_20261102.xlsx | - | - |
+| 20261210/ | current release, shown in the Explorer | unified_AD_loci_xQTL_summary_20261210.xlsx | - | - |
 
 Counts are measured from the `Gene Locus table` sheet of each workbook and agree
 on both `locus index` and `ADlocus`.
@@ -105,6 +106,14 @@ Same inputs (`build_inputs/20261028.2.inputs.csv`) and the same loci.
 | TransMap x AD colocalization with no cis gene | counted as cis xQTL support | counted as trans xQTL support only |
 
 Genes whose only support was marginal sn-sQTL no longer appear. `20261102/ADlocus_name_map_20261022_to_20261102.csv` maps each locus to its 20261022 name.
+
+## What differs between 20261102 and 20261210
+
+Same inputs (`build_inputs/20261028.2.inputs.csv`), the same loci and the same gene tiers. Only the per-locus inclusion-score counts in the Gene Locus table change:
+
+- Variants that join a credible set or colocalization set through LD extension have no VCP, PIP or SNP PP.H4, so they have no inclusion score. They now count as not passing the threshold; before, they made the count for the whole locus missing.
+- Counts above 0.01 and above 0.005 are added next to the count above 0.1.
+- Column headers keep their decimal points (the count above 0.1 was labelled ">01").
 
 Derived from ADSP/NIAGADS study data. Use of the underlying controlled-access
 resources is governed by their own data use terms.
