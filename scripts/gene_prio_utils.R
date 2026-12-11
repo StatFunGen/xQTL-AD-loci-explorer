@@ -808,7 +808,7 @@ CreateExcelFormat<-function(res_summ,columns_mtd,colors,wb=NULL,
   }
   
   #add parent columns
-  writeData(wb, sheet_name, str_remove(t(columns_mtd)[c(4,3,2),],'\\.')|>matrix(nrow = 3),
+  writeData(wb, sheet_name, sub('^\\.$','',t(columns_mtd)[c(4,3,2),])|>matrix(nrow = 3),
             startCol = 1, startRow = 1,
             colNames = F,rowNames = F)
   

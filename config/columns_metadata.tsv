@@ -4,6 +4,8 @@ ADlocus	ADlocus				0	1	0	0	0
 ADlocusID	ADlocusID				0	1	0	0	0				
 n.variants	# variants in this locus				7	1	0	0	0				
 n.variants_0.1	# with inclusion score >0.1				7	1	0	0	0				
+n.variants_0.01	# with inclusion score >0.01				7	1	0	0	0				
+n.variants_0.005	# with inclusion score >0.005				7	1	0	0	0				
 variant_ID	Variant ID				15	1	0	0	0				
 SNP	Rsid				7	1	0	0	0				
 chr	Chr				5	1	0	0	0				

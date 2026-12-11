@@ -1588,7 +1588,10 @@ res_adfv<-unique(res_adf[order(variant_ID,-abs(gwas_zscore),-variant_inclusion_p
                  by='variant_ID')
 
 res_adfv[,max_variant_inclusion_probability_rank:=rank(-max_variant_inclusion_probability),by='ADlocus']
-res_adfv[,n.variants_0.1:=sum(max_variant_inclusion_probability>0.1),by='ADlocus']
+## na.rm: LD-extended credible/coloc set members carry no VCP/PIP/SNP_PPH4, so their inclusion score is missing; count them as not passing the threshold instead of returning NA for the whole locus
+res_adfv[,n.variants_0.1:=sum(max_variant_inclusion_probability>0.1,na.rm=TRUE),by="ADlocus"]
+res_adfv[,n.variants_0.01:=sum(max_variant_inclusion_probability>0.01,na.rm=TRUE),by="ADlocus"]
+res_adfv[,n.variants_0.005:=sum(max_variant_inclusion_probability>0.005,na.rm=TRUE),by="ADlocus"]
 
 res_adfv[order(chr,ADlocus,-max_variant_inclusion_probability)]
 res_adfv[is.na(susie_coverage)]
