@@ -151,7 +151,7 @@ explorer_meta <- tags$head(
 app_footer <- tags$footer(class = "site-footer",
   div(class = "foot-in",
     div(class = "foot-col",
-      div(class = "foot-h", tags$a(href = "https://github.com/StatFunGen", target = "_blank",
+      div(class = "foot-h", tags$a(href = "https://wanggroup.org", target = "_blank",
                             rel = "noopener", img(src = "logo_statfungen.png", class = "foot-mark",
                             alt = "StatFunGen Lab"))),
       div(class = "foot-t",
