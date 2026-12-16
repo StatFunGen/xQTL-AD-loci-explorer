@@ -707,14 +707,8 @@ output$p_trans <- renderPlot({
 
   output$p_region <- renderPlot({ region_fig() })
 
-  output$dl_region_pdf <- downloadHandler(
-    filename = function() paste0(selected_locus(), "_regional_evidence.pdf"),
-    content  = function(f) ggplot2::ggsave(f, region_fig(), width = 11, height = 7.5,
-                                           device = "pdf", useDingbats = FALSE))
-  output$dl_region_png <- downloadHandler(
-    filename = function() paste0(selected_locus(), "_regional_evidence.png"),
-    content  = function(f) ggplot2::ggsave(f, region_fig(), width = 11, height = 7.5,
-                                           dpi = 220, device = "png", bg = "white"))
+  ## no PNG/PDF export of the regional figure: every point is a GWAS -log10 p,
+  ## and AD GWAS statistics are shown in the app but never exported
   output$dl_region_csv <- downloadHandler(
     filename = function() paste0(selected_locus(), "_regional_evidence.csv"),
     content  = function(f) {
@@ -1127,7 +1121,12 @@ observeEvent(input$locus_prev, {
       filename = function() paste0(fn, ".png"),
       content  = function(f) ggplot2::ggsave(f, fig(), width = w, height = h,
                                              dpi = 220, device = "png", bg = "white")))
-  .dlA <- .fig_dl("AD_locus_landscape", fig_p_landscape, 12, 5)
+  ## exported landscape keeps the layout but drops the -log10 p axis values,
+  ## since AD GWAS statistics are shown in the app but never exported
+  .fig_landscape_export <- function() fig_p_landscape() +
+    ggplot2::labs(y = "Lead-variant AD association (values not exported)") +
+    ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank())
+  .dlA <- .fig_dl("AD_locus_landscape", .fig_landscape_export, 12, 5)
   output$dl_figA_pdf <- .dlA$pdf
   output$dl_figA_png <- .dlA$png
   .dlB <- .fig_dl("cell_type_by_tier", fig_p_ctxtier, 11, 6)
