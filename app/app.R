@@ -17,12 +17,13 @@ library(circlize)
 library(shinycssloaders)
 library(scales)
 
-# ---- module load order ----------------------------------------------------
-for (.f in c("10_tokens", "20_data", "30_helpers", "40_registry", "45_views", "50_theme",
-             "60_links", "70_css", "80_ui", "90_server")) {
-  source(file.path("modules", paste0(.f, ".R")), local = FALSE)
-}
-rm(.f)
+library(ragg)
+library(ggrepel)
+
+
+# ---- modules (prepared-data bundle used when it matches; see bundle.R) ------
+source("bundle.R", local = FALSE)
+adx_load_modules(use_bundle = !nzchar(Sys.getenv("ADX_NO_BUNDLE")))
 
 # The server function is long. R's byte-code JIT would compile all of it when
 # the first session starts, adding ~3 s to the first visit on a fresh worker.

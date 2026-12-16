@@ -44,6 +44,12 @@ CTX_FULL <- c(Ast = "Astrocyte", Exc = "Excitatory", Inh = "Inhibitory",
               bMono = "Monocyte", bMac = "Macrophage", bMic = "Microglia (blood)",
               bulk = "Bulk")
 CTX_ORD <- c("Ast", "Exc", "Inh", "Mic", "OPC", "Oli", "bMono", "bMac", "bMic", "bulk")
+## two rare context codes in ordered_contexts that had no display label, so the
+## flow figure dropped their records from the Context column (768 of 770).
+## End is endothelial (contexts_metadata.csv, see End_DeJager_eQTL in
+## 45_views.R); Peri is pericyte (confirmed by the release team).
+CTX_FULL[c("End", "Peri")] <- c("Endothelial", "Pericyte")
+CTX_COL[c("End", "Peri")]  <- c("#8c6d4f", "#7a8a99")
 MOD_ORD <- c("eQTL", "sQTL", "tpQTL", "pQTL", "mQTL", "caQTL", "haQTL", "glycoQTL", "metQTL")
 MOD_SHP <- c(eQTL = 21, sQTL = 22, tpQTL = 25, pQTL = 23, mQTL = 24, caQTL = 3, haQTL = 124, glycoQTL = 4, metQTL = 8)
 GWS <- -log10(5e-8)
@@ -120,3 +126,6 @@ dl_group <- function(title, note, rows) {
     div(class = "dl-grp-h", span(class = "t", title), span(class = "n", note)),
     tags$table(class = "dl-tbl", tags$tbody(rows)))
 }
+
+# null default (used by the Loci search button; base R has it only from 4.4)
+`%||%` <- function(a, b) if (is.null(a)) b else a

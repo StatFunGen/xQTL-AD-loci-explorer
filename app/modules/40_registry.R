@@ -136,12 +136,17 @@ locus_to_query <- function(locus, gene = NULL) {
 # Ordinal blue ramp, light surface. Steps 250-650 of the sequential hue:
 # the light end clears 2:1 against the page, and every chip carries its
 # label, which is the secondary encoding the adjacent steps require.
-conf_pal <- c(T1 = "#0b2545", T2 = "#163f6b", T3 = "#22598f", T4 = "#2f72b0", T5 = "#7fb0dc")  # one hue, dark = strongest
-conf_txt <- c(T1 = "#ffffff", T2 = "#ffffff", T3 = "#ffffff", T4 = "#ffffff", T5 = "#19354a")
-conf_pal["T6"] <- "#b5d2ec"   # lightest end of the T1-T6 ramp
-conf_txt["T6"] <- "#19354a"
-conf_pal[NO_TIER] <- "#f0efec"
-conf_txt[NO_TIER] <- "#52514e"
+# Shared evidence-tier palette (one ordered blue ramp for the localized tiers
+# T1-T5, a separate muted violet for gene-level-only T6, neutral grey for no
+# tier). Adjacent steps keep a CIE dE of 12 or more under simulated deutan and
+# protan vision, and every chip and legend also prints the tier label, so
+# color is never the only cue. Text colors keep 4.5:1 contrast on each chip.
+conf_pal <- c(T1 = "#08306B", T2 = "#08519C", T3 = "#2171B5", T4 = "#4292C6", T5 = "#6BAED6")
+conf_txt <- c(T1 = "#ffffff", T2 = "#ffffff", T3 = "#ffffff", T4 = "#0b0b0b", T5 = "#0b0b0b")
+conf_pal["T6"] <- "#7C6A9B"   # gene-level evidence only: a different hue, not the end of the ramp
+conf_txt["T6"] <- "#ffffff"
+conf_pal[NO_TIER] <- "#B7BEC8"
+conf_txt[NO_TIER] <- "#233947"
 conf_pal[NO_GENE] <- "#f7f7f5"
 conf_txt[NO_GENE] <- "#898781"
 
@@ -293,7 +298,8 @@ transmap_loci <- local({
   if (!is.null(transmap_raw)) unique(as.character(transmap_raw$ADlocus)) else character(0)
 })
 
-MOD_COL <- c(snRNA = "#2a78d6", pQTL = "#1baf7a", glycoQTL = "#eda100", tpQTL = "#9c9a9c",
+# trans modalities; pQTL, glycoQTL and tpQTL use the Data Catalog colors (QTL_COL)
+MOD_COL <- c(snRNA = "#2a78d6", pQTL = "#6250d6", glycoQTL = "#e34948", tpQTL = "#7d3c98",
              Hotspot = "#da532c", unspecified = "#898781")
 
 trans_map_plot <- function(d, note_empty = "No trans pairs with mapped coordinates.") {
@@ -425,11 +431,24 @@ trans_card_svg <- function(src_chr, src_pos, src_lab, tg) {
 TIER_SEQ <- c("T1", "T2", "T3", "T4", "T5", "T6")
 
 locus_table <- local({
+  # rows per locus and the contexts/modalities named in their ordered_contexts
+  # tokens, computed once for the whole table (same rule as parse_ctx_tokens:
+  # rows with a gene and a non-empty token string; tokens matching its regex)
+  dd <- as.data.frame(dat)   # plain data frame: row subsetting is much faster than on a tibble
+  by_loc <- split(seq_len(nrow(dat)), as.character(dat$ADlocus))
+  tok_rx <- "^(\\S+)[[:space:]]+([A-Za-z-]+QTL)([+.-]*)[[:space:]]*\\(T([0-9]),n=([0-9]+)\\)$"
+  okr <- !is.na(dat$gene) & dat$gene != "" & !is.na(dat$ordered_contexts) &
+         nzchar(trimws(as.character(dat$ordered_contexts)))
+  tl  <- strsplit(as.character(dat$ordered_contexts[okr]), ";", fixed = TRUE)
+  tk  <- trimws(unlist(tl, use.names = FALSE)); tloc <- rep(as.character(dat$ADlocus[okr]), lengths(tl))
+  mm  <- regmatches(tk, regexec(tok_rx, tk)); ok <- lengths(mm) == 6
+  mm  <- do.call(rbind, mm[ok]); tloc <- tloc[ok]
+  tok_ctx <- split(mm[, 2], tloc); tok_mod <- split(sub("^[pu]-", "", mm[, 3]), tloc)
   rows <- lapply(seq_len(nrow(locus_registry)), function(i) {
     lo <- as.character(locus_registry$ADlocus[i])
-    d  <- dat[dat$ADlocus == lo, , drop = FALSE]
+    d  <- dd[by_loc[[lo]] %||% integer(0), , drop = FALSE]
     g  <- d[!is.na(d$gene) & d$gene != "", , drop = FALSE]
-    e  <- parse_ctx_tokens(d)
+    e  <- if (is.null(tok_ctx[[lo]])) NULL else data.frame(ctx = tok_ctx[[lo]], mod = tok_mod[[lo]], stringsAsFactors = FALSE)
     gu <- if (nrow(g)) g[!duplicated(g$gene), , drop = FALSE] else g
     tv <- as.character(gu$top_confidence)
     k  <- match(tv, TIER_SEQ)
