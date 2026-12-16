@@ -191,7 +191,7 @@ ui <- page_navbar(
               HTML('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="28" height="28" aria-hidden="true" focusable="false" class="fx-mark"><defs><mask id="fxm" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="1000"><rect width="1000" height="1000" fill="#fff"/><path fill="#000" fill-rule="nonzero" transform="translate(125.39756030 125.39756030) scale(0.7)" d="M -2429.70731515,3346.68639335 L 2570.29268485,-1653.31360665 L 2570.29268485,-1346.68639335 L -2429.70731515,3653.31360665 Z M -2346.68639335,-2500.00000000 L 576.65680332,423.34319668 L 423.34319668,576.65680332 L -2500.00000000,-2346.68639335 Z M 750.96452424,471.64176726 L 2500.00000000,471.64176726 L 2500.00000000,688.45994907 L 534.14634243,688.45994907 Z M 359.07901596,863.52727554 L 2500.00000000,863.52727554 L 2500.00000000,1080.34545736 L 142.26083414,1080.34545736 Z" /></mask></defs><circle cx="500" cy="500" r="500" class="fx-disc" mask="url(#fxm)"/></svg>'),
               span(class = "brand-b", HTML("FunGen<span class=\"brand-x\">-xQTL</span><span class=\"brand-sub\"> AD Loci Explorer</span>"))),
   theme = app_theme, fillable = FALSE,
-  header = tagList(explorer_meta, app_css, explorer_css, nav_js, a11y_js, conn_js, cue_js, tour_js, ax_js, tbl_js, rowkey_js, sites_js, igv_a11y_js, fig_js, theme_js, uiOutput("view_strip"), igv_head,
+  header = tagList(explorer_meta, app_css, explorer_css, nav_js, a11y_js, conn_js, cue_js, tour_js, ax_js, tbl_js, rowkey_js, sites_js, igv_a11y_js, fig_js, lazy_js, theme_js, uiOutput("view_strip"), igv_head,
                    NULL),
   footer = app_footer,
 

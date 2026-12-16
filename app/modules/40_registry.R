@@ -209,6 +209,11 @@ gene_pos <- local({
   g[!duplicated(g$gene), ]
 })
 
+## transmap_pairs.csv, read once per worker and shared by the trans figures,
+## the Home summary and the trans downloads
+transmap_raw <- if (file.exists("transmap_pairs.csv"))
+  utils::read.csv("transmap_pairs.csv", stringsAsFactors = FALSE) else NULL
+
 trans_pairs <- local({
   if (is.null(gene_pos)) return(NULL)
   ## Every trans set is read, not just the per-assay ones. The five lists are
@@ -254,9 +259,8 @@ trans_pairs <- local({
   ## transmap pairs, written by build_shiny_data.R from the release. Same
   ## shape as the rows above. Transmap has no cis gene, so the source is
   ## labelled by the locus; the arc still starts at the variant position.
-  .tmf <- "transmap_pairs.csv"
-  if (file.exists(.tmf)) {
-    .tm <- read.csv(.tmf, stringsAsFactors = FALSE)
+  if (!is.null(transmap_raw)) {
+    .tm <- transmap_raw
     if (nrow(.tm)) {
       .vc  <- strsplit(as.character(.tm$variant_ID), ":", fixed = TRUE)
       .tmo <- data.frame(ADlocus  = as.character(.tm$ADlocus),
@@ -286,8 +290,7 @@ trans_pairs <- local({
 ## loci with at least one placeable transmap target; used by the Trans tab
 ## table filter, since transmap has no count column in data.csv yet
 transmap_loci <- local({
-  f <- "transmap_pairs.csv"
-  if (file.exists(f)) unique(as.character(read.csv(f, stringsAsFactors = FALSE)$ADlocus)) else character(0)
+  if (!is.null(transmap_raw)) unique(as.character(transmap_raw$ADlocus)) else character(0)
 })
 
 MOD_COL <- c(snRNA = "#2a78d6", pQTL = "#1baf7a", glycoQTL = "#eda100", tpQTL = "#9c9a9c",

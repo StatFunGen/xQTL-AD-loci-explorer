@@ -24,4 +24,15 @@ for (.f in c("10_tokens", "20_data", "30_helpers", "40_registry", "45_views", "5
 }
 rm(.f)
 
+# The server function is long. R's byte-code JIT would compile all of it when
+# the first session starts, adding ~3 s to the first visit on a fresh worker.
+# Run the server body itself without the JIT; the reactives and render
+# functions it defines are still compiled when they first run.
+.server_body <- server
+server <- function(input, output, session) {
+  .jit <- compiler::enableJIT(0)
+  on.exit(compiler::enableJIT(.jit), add = TRUE)
+  .server_body(input, output, session)
+}
+
 shinyApp(ui, server)

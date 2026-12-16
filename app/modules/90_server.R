@@ -252,7 +252,14 @@ server <- function(input, output, session) {
             axis.line.x = element_line(colour = "#dde2e6", linewidth = 0.5)) +
       dk_theme(FALSE)
   })
-  output$p_landscape <- renderPlot({ fig_p_landscape() })
+  # Release-fixed figures: drawn once per worker for each exact display size,
+  # then served from the app-wide cache to every session. .exact_size keeps
+  # the image at the size the browser asks for (Shiny's default would round
+  # it to a size bucket and rescale it); size and pixel ratio are part of the
+  # key, and hover/click coordinates are cached with the image.
+  .exact_size <- function(dims) ceiling(dims)
+  output$p_landscape <- renderPlot({ fig_p_landscape() }) |>
+    bindCache(RELEASE_FP, sizePolicy = .exact_size)
 
   fig_p_ctxtier <- reactive({
     g <- dat[!is.na(dat$gene) & dat$gene != "", , drop = FALSE]
@@ -286,7 +293,8 @@ server <- function(input, output, session) {
             axis.text.y = element_text(colour = INK, size = 10),
             axis.text.x = element_text(colour = INK, size = 10))
   })
-  output$p_ctxtier <- renderPlot({ fig_p_ctxtier() })
+  output$p_ctxtier <- renderPlot({ fig_p_ctxtier() }) |>
+    bindCache(RELEASE_FP, sizePolicy = .exact_size)
 
   output$p_tier <- renderPlot({
     d <- dat %>% filter(!is.na(gene), gene != "") %>%
@@ -961,10 +969,11 @@ observeEvent(input$locus_prev, {
   }, ignoreNULL = TRUE)
 
 
+  # the circle depends only on the locus (trans_pairs is fixed per release)
   output$trans_circos <- renderPlot({
     req(input$tn_loc)
     trans_chord(input$tn_loc)
-  }, res = 96)
+  }, res = 96) |> bindCache(input$tn_loc, RELEASE_FP, sizePolicy = .exact_size)
 
   .transnet_ui <- function(loc) {
     if (is.null(trans_pairs))
@@ -1344,11 +1353,15 @@ observeEvent(input$locus_prev, {
       .prov_csv(o, f, "loci table, current filters")
     })
 
+  # The flow figure is fixed per release. It is built once per worker (cached)
+  # and only sent once the reader scrolls near it (input$river_near, set by
+  # lazy_js), so it no longer holds up the genome landscape above it.
   output$home_river <- plotly::renderPlotly({
+    req(isTRUE(input$river_near))
     p <- home_river(FALSE)
     if (is.null(p)) return(plotly::plot_ly(type = "sankey"))
     p
-  })
+  }) |> bindCache(isTRUE(input$river_near), RELEASE_FP)
 
   output$ctx_tier_grid <- renderUI({
     m <- ctx_tier_counts
@@ -1608,7 +1621,7 @@ output$gp_matrix <- renderUI({
             tags$th(scope = "col", "Minus log10 p"), tags$th(scope = "col", "Genes"),
             tags$th(scope = "col", "Tier"), tags$th(scope = "col", "Top gene"))),
           tags$tbody(rows))))
-  })
+  }) |> bindCache(RELEASE_FP)  # same table for every session
 
   observeEvent(input$land_pick, {
     lp <- input$land_pick; req(!is.null(lp), nzchar(lp))
@@ -1656,7 +1669,7 @@ output$gp_matrix <- renderUI({
               tags$th(scope = "col", "Detail"))),
             tags$tbody(rows)))),
       uiOutput("river_detail"))
-  })
+  }) |> bindCache(RELEASE_FP)  # same table for every session
 
   .river_sel <- reactiveVal(NULL)
   observeEvent(input$river_pick, { .river_sel(input$river_pick) })
@@ -1738,7 +1751,7 @@ output$gp_matrix <- renderUI({
       g_theme +
       theme(panel.grid.major.y = element_blank(),
             axis.text.y = element_text(size = 9))
-  })
+  }) |> bindCache(input$tn_loc, RELEASE_FP, sizePolicy = .exact_size)
 
   .dk <- function(h, f = 0.74) {
     m <- grDevices::col2rgb(h)
@@ -1778,8 +1791,8 @@ output$gp_matrix <- renderUI({
     ## distal targets: the selected trans fine-mapping set (stored as eQTL) plus transmap pairs
     d <- if (!is.null(trans_all) && nrow(trans_all)) trans_all[, c("locus", "target", "modality")] else NULL
     if (!is.null(d)) d$modality[d$modality == "eQTL"] <- "Trans genes"
-    if (file.exists("transmap_pairs.csv")) {
-      .tm <- read.csv("transmap_pairs.csv", stringsAsFactors = FALSE)
+    if (!is.null(transmap_raw)) {
+      .tm <- transmap_raw
       if (nrow(.tm)) d <- rbind(d, data.frame(locus = .tm$ADlocus, target = .tm$gene, modality = "Transmap", stringsAsFactors = FALSE))
     }
     if (!is.null(d)) d <- d[!is.na(d$target) & nzchar(d$target), , drop = FALSE]
@@ -2128,8 +2141,8 @@ output$gp_matrix <- renderUI({
     content = function(f) {
       d <- if (!is.null(trans_all) && nrow(trans_all)) trans_all[, c("locus", "target", "modality")] else NULL
       if (!is.null(d)) d$modality[d$modality == "eQTL"] <- "Trans genes"
-      if (file.exists("transmap_pairs.csv")) {
-        .tm <- read.csv("transmap_pairs.csv", stringsAsFactors = FALSE)
+      if (!is.null(transmap_raw)) {
+        .tm <- transmap_raw
         if (nrow(.tm)) d <- rbind(d, data.frame(locus = .tm$ADlocus, target = .tm$gene, modality = "Transmap", stringsAsFactors = FALSE))
       }
       if (!is.null(d)) d <- d[!is.na(d$target) & nzchar(d$target), , drop = FALSE]

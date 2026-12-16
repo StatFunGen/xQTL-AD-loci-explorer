@@ -133,3 +133,13 @@ favor_cols <- function(tb, fa) {
   tb
 }
 
+
+# ---- release fingerprint ----------------------------------------------------
+# md5 of every data file the app reads. Plot caches are keyed on it, so a new
+# release can never be drawn from figures cached for the previous one.
+RELEASE_FP <- local({
+  f <- c("data.csv", "transmap_pairs.csv", "gene_positions.csv", "data_dictionary.csv",
+         sort(list.files("data_aux", full.names = TRUE)))
+  f <- f[file.exists(f)]
+  paste(unname(tools::md5sum(f)), collapse = "")
+})

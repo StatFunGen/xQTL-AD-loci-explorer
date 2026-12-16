@@ -66,3 +66,8 @@ options(DT.options = list(language = list(
   emptyTable  = "Nothing matches the current filters. Use Clear all in the Current view bar to reset them.",
   zeroRecords = "Nothing matches the current filters. Use Clear all in the Current view bar to reset them.")))
 
+
+# Draw the Home flow figure only when it comes within ~1.5 screens of view.
+# Tells the server once (input$river_near); the drawn figure is then kept.
+# Falls back to drawing straight away where IntersectionObserver is missing.
+lazy_js <- tags$script(HTML("(function(){var sent=false;function go(){if(sent||!window.Shiny||!Shiny.setInputValue)return;sent=true;Shiny.setInputValue('river_near',true,{priority:'event'});}function watch(){var el=document.getElementById('home_river');if(!el)return;if(!('IntersectionObserver' in window)){go();return;}var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){go();io.disconnect();}});},{rootMargin:'150% 0px 150% 0px'});io.observe(el);el.addEventListener('focusin',go);}if(window.jQuery){jQuery(document).on('shiny:sessioninitialized',watch);}else{document.addEventListener('DOMContentLoaded',watch);}})();"))
