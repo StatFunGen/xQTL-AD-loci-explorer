@@ -1,0 +1,3 @@
+a <- commandArgs(TRUE); s <- summaryRprof(a[1]); x <- s$by.total
+skip <- "^\"(runApp|serviceApp|service|run_now|withCallingHandlers|doTryCatch|tryCatch|tryCatchList|tryCatchOne|try|withVisible|eval|evalq|force|<Anonymous>|func|FUN|lapply|do.call|withReactiveDomain|isolate|ctx\\$run|contextFunc|env\\$runWith|domain\\$wrapSync|..stacktraceon..|..stacktraceoff..|..stacktracefloor..|hybrid_chain|captureStackTraces|createVarPromiseDomain|withLifecycleErrorHandler|with_promise_domain|withOneOffDomain|shiny::runApp|.Call|execCallbacks|handler|withLogErrors|shinyCallingHandlers|run|orig|compute|f|h|do|Reduce)\"$"
+x <- x[!grepl(skip, rownames(x)), ]; print(head(x[, c("total.time", "self.time")], as.integer(a[2]))); cat("sampled", s$sampling.time, "\n")

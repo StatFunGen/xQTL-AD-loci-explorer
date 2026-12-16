@@ -191,68 +191,113 @@ server <- function(input, output, session) {
                                     mid = span$off + as.numeric(span$m) / 2))
   })
 
-  land_df <- reactive({
-    o <- chr_offsets
-    r <- locus_registry
-    lt <- locus_table[match(r$ADlocus, locus_table$ADlocus), , drop = FALSE]
-    d <- data.frame(
-      ADlocus = as.character(r$ADlocus),
-      chr = sub("^chr", "", as.character(r$chr)),
-      pos = (as.numeric(r$start) + as.numeric(r$end)) / 2,
-      y   = suppressWarnings(as.numeric(
-              dat$log10pval[match(as.character(r$ADlocus), dat$ADlocus)])),
-      tier = lt$best, ng = lt$n_genes, gene = lt$top_gene,
-      stringsAsFactors = FALSE)
-    d <- d[d$chr %in% CHR_ORD & !is.na(d$y), , drop = FALSE]
-    d$x <- d$pos + o$off[match(d$chr, o$chr)]
-    d$tier <- factor(ifelse(is.na(d$tier), "No tier", d$tier),
-                     levels = c(TIER_SEQ, "No tier"))
-    d
-  })
+  land_df <- reactive(LAND_DF)   # fixed per release (45_views.R)
 
-  fig_p_landscape <- reactive({
+  # the locus the reader picked on another page, outlined in the landscape;
+  # NULL until a locus is chosen, so nothing is highlighted by default
+  land_sel <- reactiveVal(NULL)
+  observeEvent(selected_locus(), land_sel(selected_locus()), ignoreInit = TRUE)
+  observeEvent(input$land_zoom_reset, updateRadioButtons(session, "land_zoom", selected = "full"))
+
+  # display figure: zoom = NULL (full range) or an upper -log10 P limit; sel = locus to outline
+  fig_landscape <- function(zoom = NULL, sel = NULL, export = FALSE, tier = NULL) {
     o <- chr_offsets
-    d <- land_df(); req(nrow(d) > 0)
-    pal <- c(conf_pal[TIER_SEQ], "No tier" = "#cfd6db")
+    d <- LAND_DF; req(nrow(d) > 0)
+    pal <- c(conf_pal[TIER_SEQ], "No tier" = unname(conf_pal[[NO_TIER]]))
     names(pal) <- c(TIER_SEQ, "No tier")
     bands <- data.frame(chr = o$chr, x1 = o$off, x2 = o$off + o$len,
-                        mid = o$off + o$len / 2,
-                        alt = seq_len(nrow(o)) %% 2 == 0)
-    ymax <- max(d$y, na.rm = TRUE) * 1.08
-    dk <- FALSE
-    inkc <- if (dk) "#e8eef2" else "#233947"
-    grdc <- if (dk) "#22313e" else "#edf0f2"
+                        mid = o$off + o$len / 2, alt = seq_len(nrow(o)) %% 2 == 0)
+    ytop <- if (is.null(zoom)) max(d$y, na.rm = TRUE) * 1.1 else zoom
+    inkc <- "#1b2a35"; subc <- "#4b5a66"
+    # labels: the six most significant loci (the existing rule); the top gene
+    # is added only when it is a single untied gene at that locus
     lab <- d[order(-d$y), , drop = FALSE]
-    lab <- lab[!is.na(lab$ADlocus), , drop = FALSE]
-    lab <- lab[!duplicated(lab$ADlocus), , drop = FALSE]
+    if (!is.null(zoom)) lab <- lab[lab$y <= zoom, , drop = FALSE]
     lab <- head(lab, 6)
-    ggplot() +
-      geom_rect(data = bands[bands$alt, ],
-                aes(xmin = x1, xmax = x2, ymin = 0, ymax = ymax),
-                fill = "#f4f6f7", colour = NA) +
-      geom_hline(yintercept = pretty(c(0, ymax), 4), colour = grdc,
-                 linewidth = 0.4) +
-      geom_point(data = d, aes(x, y, colour = tier, size = ng), alpha = 0.95) +
-      geom_text(data = lab, aes(x, y, label = ADlocus), vjust = -0.9, size = 3,
-                colour = inkc, fontface = "bold", check_overlap = TRUE) +
-      scale_x_continuous(breaks = bands$mid, labels = bands$chr,
-                         expand = c(0.004, 0)) +
-      scale_y_continuous(breaks = pretty(c(0, ymax), 4), expand = c(0, 0),
-                         limits = c(0, ymax)) +
-      scale_colour_manual(values = pal, name = "Best tier", drop = FALSE) +
-      scale_size_continuous(range = c(1.6, 6.5), name = "Genes at locus") +
-      guides(colour = "none", size = guide_legend(order = 1)) +
-      labs(x = NULL, y = expression(-log[10] * P ~ "(Lead variant)")) + g_theme +
-      theme(panel.background = element_rect(fill = "#ffffff", colour = NA),
+    lab$txt <- ifelse(!is.na(lab$gene) & nzchar(lab$gene) & lab$n_tied %in% 0L,
+                      paste0(lab$ADlocus, " \u00b7 ", lab$gene), lab$ADlocus)
+    d <- d[order(d$ng, decreasing = TRUE), , drop = FALSE]   # small points drawn on top
+    p <- ggplot() +
+      geom_rect(data = bands[bands$alt, ], aes(xmin = x1, xmax = x2, ymin = -Inf, ymax = Inf),
+                fill = "#f3f5f7", colour = NA) +
+      (if (!export) geom_hline(yintercept = LAND_GWS, colour = "#8a6d3b", linewidth = 0.45, linetype = "22")) +
+      geom_point(data = d, aes(x, y, fill = tier, size = ng, alpha = if (is.null(tier)) I(0.95) else I(ifelse(as.character(d$tier) == tier, 1, 0.12))),
+                 shape = 21, colour = "#ffffff", stroke = 0.35)
+    if (!is.null(sel) && sel %in% d$ADlocus) {
+      ds <- d[d$ADlocus == sel, , drop = FALSE]
+      p <- p + geom_point(data = ds, aes(x, y, size = ng), shape = 21, fill = NA,
+                          colour = "#d9480f", stroke = 1.4, show.legend = FALSE)
+    }
+    p <- p + ggrepel::geom_text_repel(data = lab, aes(x, y, label = txt), size = 4.1,
+               colour = inkc, fontface = "bold", family = PLOT_FONT, min.segment.length = 0.2, segment.colour = "#9aa6b0",
+               segment.size = 0.3, box.padding = 0.45, point.padding = 0.3, seed = 1, max.overlaps = Inf,
+               direction = "both")
+    if (!export)
+      p <- p + annotate("text", x = bands$x1[3], y = LAND_GWS, label = "Genome-wide significance, P = 5\u00d710\u207b\u2078",
+                        hjust = 0, vjust = -0.6, size = 3.9, colour = "#8a6d3b", family = PLOT_FONT)
+    p + scale_x_continuous(breaks = bands$mid, labels = bands$chr, expand = c(0.004, 0)) +
+      scale_y_continuous(expand = expansion(mult = c(0.02, 0)), breaks = scales::pretty_breaks(5)) +
+      coord_cartesian(ylim = c(0, ytop), clip = "on") +
+      scale_fill_manual(values = pal, name = "Best evidence tier", drop = FALSE,
+                        guide = if (export) guide_legend(order = 1, nrow = 1, override.aes = list(size = 4.5)) else "none") +
+      scale_size(range = c(2, 8.5), limits = c(0, NA), name = "Target genes", breaks = c(1, 5, 10, 20, 30),
+                      guide = guide_legend(order = 2, nrow = 1, override.aes = list(fill = "#8794a0"))) +
+      labs(x = "Chromosome (GRCh38; locus midpoint)",
+           y = expression(-log[10] * italic(P) ~ "of lead variant")) +
+      theme_minimal(base_size = 13, base_family = PLOT_FONT) +
+      theme(panel.grid = element_blank(),
+            panel.grid.major.y = element_line(colour = XQ$line, linewidth = 0.4, linetype = "22"),
             plot.background = element_rect(fill = "#ffffff", colour = NA),
-            panel.grid = element_blank(),
-            axis.text.x = element_text(size = 8.5, colour = "#5c6b75"),
-            axis.title.y = element_text(size = 9, colour = "#5c6b75"),
-            legend.position = "bottom", legend.box = "horizontal",
-            axis.line.x = element_line(colour = "#dde2e6", linewidth = 0.5)) +
-      dk_theme(FALSE)
+            axis.text = element_text(size = 12, colour = subc),
+            axis.title = element_text(size = 13, colour = inkc),
+            axis.title.x = element_text(margin = margin(t = 8)),
+            axis.line.x = element_line(colour = "#c9d1d8", linewidth = 0.5),
+            legend.position = "top", legend.justification = "left", legend.box = "horizontal",
+            legend.title = element_text(size = 12, colour = inkc, face = "bold"),
+            legend.text = element_text(size = 12, colour = subc),
+            legend.spacing.x = unit(4, "pt"), legend.box.spacing = unit(4, "pt"),
+            plot.margin = margin(4, 12, 6, 6))
+  }
+  # export figure: no significance line or label, since a known reference
+  # height would let the hidden -log10 P axis be read back off the image
+  fig_p_landscape <- function() fig_landscape(export = TRUE) + ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
+
+  # Release-fixed figures: drawn once per worker for each exact display size,
+  # then served from the app-wide cache to every session. .exact_size keeps
+  # the image at the size the browser asks for (Shiny's default would round
+  # it to a size bucket and rescale it); size and pixel ratio are part of the
+  # key, and hover/click coordinates are cached with the image.
+  .exact_size <- function(dims) ceiling(dims)
+  .land_zoom <- reactive(if (identical(input$land_zoom, "zoom")) 20 else NULL)
+  .land_tier <- reactive({ v <- input$land_tier; if (is.null(v) || !v %in% levels(LAND_DF$tier)) NULL else v })
+  output$p_landscape <- renderPlot({ fig_landscape(.land_zoom(), land_sel(), tier = .land_tier()) }) |>
+    bindCache(RELEASE_FP, .land_zoom(), land_sel(), .land_tier(), sizePolicy = .exact_size)
+  output$land_legend <- renderUI({
+    cur <- .land_tier(); tb <- table(LAND_DF$tier)
+    div(class = "xleg", role = "group", `aria-label` = "Best evidence tier: select to highlight its loci",
+      lapply(names(tb)[tb > 0], function(k) {
+        col <- if (k %in% names(conf_pal)) conf_pal[[k]] else conf_pal[[NO_TIER]]
+        tags$button(type = "button", class = paste("xleg-i xleg-b", if (identical(cur, k)) "is-on"),
+          `aria-pressed` = if (identical(cur, k)) "true" else "false",
+          onclick = sprintf("Shiny.setInputValue('land_tier', %s, {priority:'event'})", if (identical(cur, k)) "''" else sprintf("'%s'", k)),
+          tags$i(style = sprintf("--c:%s", col)), span(if (k == "No tier") "Unassigned" else k), tags$b(as.integer(tb[[k]])))
+      }),
+      if (!is.null(cur)) tags$button(type = "button", class = "xleg-clear", onclick = "Shiny.setInputValue('land_tier','',{priority:'event'})", "Show all tiers"),
+      span(class = "xleg-note", "best tier per locus; counts are loci"))
   })
-  output$p_landscape <- renderPlot({ fig_p_landscape() })
+
+  output$land_summary <- renderUI({
+    n <- nrow(LAND_DF); z <- .land_zoom()
+    above <- if (is.null(z)) 0L else sum(LAND_DF$y > z)
+    tagList(
+      div(class = "fig-sum",
+        sprintf("Showing %d of %d loci with a variant-level AD GWAS p-value. Each point is one AD locus. ", n, LAND_N_ALL),
+        sprintf("The other %d loci have no AD GWAS p-value recorded for any of their variants in this release, so they have no height to plot; they are listed in the Loci table.", LAND_N_ALL - n)),
+      if (above > 0) div(class = "fig-zoomed", role = "status",
+        sprintf("Zoomed to -log10 P ≤ %d: %d locus%s above this range %s off the chart. ", z, above,
+                if (above == 1) "" else "", if (above == 1) "is" else "are"),
+        actionLink("land_zoom_reset", "Reset zoom")))
+  })
 
   fig_p_ctxtier <- reactive({
     g <- dat[!is.na(dat$gene) & dat$gene != "", , drop = FALSE]
@@ -286,7 +331,8 @@ server <- function(input, output, session) {
             axis.text.y = element_text(colour = INK, size = 10),
             axis.text.x = element_text(colour = INK, size = 10))
   })
-  output$p_ctxtier <- renderPlot({ fig_p_ctxtier() })
+  output$p_ctxtier <- renderPlot({ fig_p_ctxtier() }) |>
+    bindCache(RELEASE_FP, sizePolicy = .exact_size)
 
   output$p_tier <- renderPlot({
     d <- dat %>% filter(!is.na(gene), gene != "") %>%
@@ -699,14 +745,8 @@ output$p_trans <- renderPlot({
 
   output$p_region <- renderPlot({ region_fig() })
 
-  output$dl_region_pdf <- downloadHandler(
-    filename = function() paste0(selected_locus(), "_regional_evidence.pdf"),
-    content  = function(f) ggplot2::ggsave(f, region_fig(), width = 11, height = 7.5,
-                                           device = "pdf", useDingbats = FALSE))
-  output$dl_region_png <- downloadHandler(
-    filename = function() paste0(selected_locus(), "_regional_evidence.png"),
-    content  = function(f) ggplot2::ggsave(f, region_fig(), width = 11, height = 7.5,
-                                           dpi = 220, device = "png", bg = "white"))
+  ## no PNG/PDF export of the regional figure: every point is a GWAS -log10 p,
+  ## and AD GWAS statistics are shown in the app but never exported
   output$dl_region_csv <- downloadHandler(
     filename = function() paste0(selected_locus(), "_regional_evidence.csv"),
     content  = function(f) {
@@ -961,10 +1001,12 @@ observeEvent(input$locus_prev, {
   }, ignoreNULL = TRUE)
 
 
+  # the circle depends only on the locus (trans_pairs is fixed per release)
+  .tn_top <- reactive(if (identical(input$tn_top, "20")) 20L else 40L)
   output$trans_circos <- renderPlot({
     req(input$tn_loc)
-    trans_chord(input$tn_loc)
-  }, res = 96)
+    trans_chord(input$tn_loc, .tn_top())
+  }, res = 96) |> bindCache(input$tn_loc, .tn_top(), RELEASE_FP, sizePolicy = .exact_size)
 
   .transnet_ui <- function(loc) {
     if (is.null(trans_pairs))
@@ -1027,6 +1069,15 @@ observeEvent(input$locus_prev, {
   # a circle needs arcs to be worth drawing; below three distal genes the
   # chromosome strands say it more plainly
   output$tn_figure <- renderUI({
+    tl <- input$trans_locus
+    if (isTRUE(input$tn_sync) && !is.null(tl) && nzchar(tl) && !tl %in% unlist(trans_loci_choices)) {
+      nall <- if (is.null(.trans_counts)) 0L else length(unique(.trans_counts$target[.trans_counts$locus == tl]))
+      return(div(class = "xempty", role = "status",
+        tags$b(sprintf("No mapped trans target genes are available for %s.", tl)),
+        if (nall > 0) sprintf(" It has %d trans target gene%s, none with coordinates on chromosomes 1\u201322; they are listed in the table below.", nall, if (nall == 1) "" else "s")
+        else " The release records no trans association for this locus; that is not evidence against trans regulation.",
+        tags$br(), actionLink("tn_example", sprintf("Explore an example locus with trans targets (%s)", trans_loci_choices[[1]]))))
+    }
     loc <- input$tn_loc
     if (is.null(loc) || !nzchar(loc)) return(div(class = "dc-note", "Pick a locus to draw its trans target genes."))
     n <- if (is.null(trans_pairs)) 0L else
@@ -1036,7 +1087,19 @@ observeEvent(input$locus_prev, {
         div(class = "dc-exp", span(class = "dc-kicker", "Export"),
             downloadLink("dl_trans_png", "PNG", class = "dc-btn"),
             downloadLink("dl_trans_csv", "CSV", class = "dc-btn")),
-        if (n > 40) div(class = "dc-note", style = "margin-bottom:10px", paste0("Showing the 40 trans target genes with the most supporting modalities, of ", format(n, big.mark = ","), ". The table below lists all of them.")),
+        {
+          ntot <- if (is.null(.trans_counts)) n else length(unique(.trans_counts$target[.trans_counts$locus == loc]))
+          shown <- min(n, .tn_top())
+          tagList(
+            div(class = "fig-sum", style = "margin:0 0 6px",
+              tags$b(sprintf("Trans targets of %s. ", loc)),
+              sprintf("All %d target genes with autosomal coordinates are drawn as arcs%s; %d are named on the rim. ",
+                      n, if (ntot > n) sprintf(" (%d in total; %d on chromosome X are not drawn because the circle shows chromosomes 1\u201322)", ntot, ntot - n) else "", shown),
+              "Targets with more supporting trans pairs are named first; tied targets are named at even spacing along the genome. ",
+              "The table below lists every target."),
+            if (n > 20) div(class = "fig-ctl", radioButtons("tn_top", "Gene names on the rim", inline = TRUE,
+              choices = c("Name 20" = "20", "Name 40" = "40"), selected = { v <- isolate(input$tn_top); if (is.null(v)) "40" else v })))
+        },
         if (identical(input$tn_view, "Bars"))
           withSpinner(plotOutput("trans_bars", height = "680px"),
                       type = 8, color = "#3d6289", size = 0.6)
@@ -1113,12 +1176,17 @@ observeEvent(input$locus_prev, {
     pdf = downloadHandler(
       filename = function() paste0(fn, ".pdf"),
       content  = function(f) ggplot2::ggsave(f, fig(), width = w, height = h,
-                                             device = "pdf", useDingbats = FALSE)),
+                                             device = grDevices::cairo_pdf)),
     png = downloadHandler(
       filename = function() paste0(fn, ".png"),
       content  = function(f) ggplot2::ggsave(f, fig(), width = w, height = h,
-                                             dpi = 220, device = "png", bg = "white")))
-  .dlA <- .fig_dl("AD_locus_landscape", fig_p_landscape, 12, 5)
+                                             dpi = 220, device = ragg::agg_png, bg = "white")))
+  ## exported landscape keeps the layout but drops the -log10 p axis values,
+  ## since AD GWAS statistics are shown in the app but never exported
+  .fig_landscape_export <- function() fig_p_landscape() +
+    ggplot2::labs(y = "Lead-variant AD association (values not exported)") +
+    ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank())
+  .dlA <- .fig_dl("AD_locus_landscape", .fig_landscape_export, 12, 5)
   output$dl_figA_pdf <- .dlA$pdf
   output$dl_figA_png <- .dlA$png
   .dlB <- .fig_dl("cell_type_by_tier", fig_p_ctxtier, 11, 6)
@@ -1344,10 +1412,37 @@ observeEvent(input$locus_prev, {
       .prov_csv(o, f, "loci table, current filters")
     })
 
+  # The flow figure is fixed per release. It is built once per worker (cached)
+  # and only sent once the reader scrolls near it (input$river_near, set by
+  # lazy_js), so it no longer holds up the genome landscape above it.
+  # node selected for tracing (click a node, or pick it in the Trace menu)
+  .rv_trace <- reactive({ v <- input$river_trace; if (is.null(v) || !nzchar(v)) NULL else v })
+  observeEvent(input$river_node, updateSelectInput(session, "river_trace", selected = input$river_node))
+  observeEvent(input$river_clear, updateSelectInput(session, "river_trace", selected = ""))
   output$home_river <- plotly::renderPlotly({
-    p <- home_river(FALSE)
+    req(isTRUE(input$river_near))
+    p <- home_river(FALSE, .rv_trace())
     if (is.null(p)) return(plotly::plot_ly(type = "sankey"))
     p
+  }) |> bindCache(isTRUE(input$river_near), .rv_trace(), RELEASE_FP)
+  output$river_heat <- renderPlot({ river_heat() }) |>
+    bindCache(RELEASE_FP, sizePolicy = .exact_size)
+  output$river_trace_note <- renderUI({
+    k <- .rv_trace(); e <- .sk_data
+    if (is.null(k) || is.null(e)) return(div(class = "fig-hint",
+      "Click a node, or choose one in Trace, to follow its records through all three columns."))
+    hit <- e$ctxf == k | e$modg == k | e$tierl == k
+    sub <- e[hit, , drop = FALSE]
+    part <- function(col, ord) { v <- table(factor(sub[[col]], ord)); v <- v[v > 0]
+      paste(sprintf("%s %s", names(v), format(as.integer(v), big.mark = ",")), collapse = " \u00b7 ") }
+    N <- .sk_nodes(e)
+    div(class = "fig-trace", role = "status",
+      tags$b(sprintf("%s: %s records", k, format(nrow(sub), big.mark = ","))),
+      sprintf(" (%s genes). ", format(length(unique(sub$gene)), big.mark = ",")),
+      if (!k %in% N$ctxs) tagList(tags$br(), "Contexts: ", part("ctxf", N$ctxs)),
+      if (!k %in% N$mods) tagList(tags$br(), "Modalities: ", part("modg", N$mods)),
+      if (!k %in% N$tiers) tagList(tags$br(), "Tiers: ", part("tierl", N$tiers)),
+      tags$br(), tags$span(class = "fig-hint", "Counted from the same gene-context-modality records as the figure; highlighted ribbons hold only these records."))
   })
 
   output$ctx_tier_grid <- renderUI({
@@ -1548,17 +1643,20 @@ output$gp_matrix <- renderUI({
     lft <- h$coords_css$x + 14
     top <- h$coords_css$y - 10
     tier <- as.character(n$tier[1])
-    col  <- if (tier %in% names(conf_pal)) unname(conf_pal[[tier]]) else "#cfd6db"
+    col  <- if (tier %in% names(conf_pal)) unname(conf_pal[[tier]]) else unname(conf_pal[[NO_TIER]])
     div(class = "land-tip",
         style = sprintf("left:%.0fpx;top:%.0fpx", lft, top),
         div(class = "g", n$ADlocus[1]),
-        div(class = "m", sprintf("chr%s · %s", n$chr[1], mbp(n$pos[1]))),
+        div(class = "m", sprintf("chr%s:%s\u2013%s (GRCh38)", n$chr[1],
+            format(n$start[1], big.mark = ",", scientific = FALSE), format(n$end[1], big.mark = ",", scientific = FALSE))),
+        if (!is.na(n$rsid[1]) && nzchar(n$rsid[1])) div(class = "m", "lead variant ", tags$b(n$rsid[1])),
+        div(class = "m", sprintf("-log10 P %.1f (lead variant)", n$y[1])),
         div(span(style = sprintf(
               "display:inline-block;width:9px;height:9px;background:%s;margin-right:6px", col)),
-            tier, " · ", n$ng[1], if (n$ng[1] == 1) " gene" else " genes"),
-        if (!is.na(n$gene[1])) div(class = "m", "top gene ", tags$b(n$gene[1])),
-        div(class = "m", sprintf("-log10 p %.1f", n$y[1])),
-        div(class = "m", style = "margin-top:5px", "click to open this locus"))
+            "best tier ", tier, " \u00b7 ", n$ng[1], if (n$ng[1] == 1) " target gene" else " target genes"),
+        if (!is.na(n$gene[1])) div(class = "m", "top-ranked gene ", tags$b(n$gene[1]),
+                                   if (n$n_tied[1] %in% 0L) "" else sprintf(" (tied with %d)", n$n_tied[1])),
+        div(class = "m", style = "margin-top:5px", "click to open Locus detail"))
   })
 
   observeEvent(input$land_click, {
@@ -1596,7 +1694,7 @@ output$gp_matrix <- renderUI({
         tags$td(if (is.na(d$gene[i])) intToUtf8(8212) else d$gene[i]))
     })
     tags$details(class = "figdata", id = "landscape-data",
-      tags$summary(paste0("Read this figure as a table (", nrow(d),
+      tags$summary(paste0("Show as a table (", nrow(d),
                           " loci, keyboard accessible)")),
       div(class = "figdata-scroll", role = "region", tabindex = "0",
           `aria-label` = "Loci drawn in the landscape figure",
@@ -1608,7 +1706,7 @@ output$gp_matrix <- renderUI({
             tags$th(scope = "col", "Minus log10 p"), tags$th(scope = "col", "Genes"),
             tags$th(scope = "col", "Tier"), tags$th(scope = "col", "Top gene"))),
           tags$tbody(rows))))
-  })
+  }) |> bindCache(RELEASE_FP)  # same table for every session
 
   observeEvent(input$land_pick, {
     lp <- input$land_pick; req(!is.null(lp), nzchar(lp))
@@ -1642,7 +1740,7 @@ output$gp_matrix <- renderUI({
     })
     tagList(
       tags$details(class = "figdata", id = "river-data",
-        tags$summary(paste0("Read this figure as a table (", nrow(r),
+        tags$summary(paste0("Show as a table (", nrow(r),
                             " flows, keyboard accessible)")),
         div(class = "figdata-scroll", role = "region", tabindex = "0",
             `aria-label` = "Flows drawn in the context to modality to tier figure",
@@ -1656,7 +1754,7 @@ output$gp_matrix <- renderUI({
               tags$th(scope = "col", "Detail"))),
             tags$tbody(rows)))),
       uiOutput("river_detail"))
-  })
+  }) |> bindCache(RELEASE_FP)  # same table for every session
 
   .river_sel <- reactiveVal(NULL)
   observeEvent(input$river_pick, { .river_sel(input$river_pick) })
@@ -1708,15 +1806,12 @@ output$gp_matrix <- renderUI({
   output$tn_syncnote <- renderUI({
     tl <- input$trans_locus; fl <- input$tn_loc
     drawable <- !is.null(tl) && nzchar(tl) && tl %in% unlist(trans_loci_choices)
-    if (isTRUE(input$tn_sync) && !is.null(tl) && !drawable)
-      return(div(class = "ax-status", role = "status",
-        paste0("The table locus ", tl, " has no trans target genes to draw. ",
-               "The figure below shows ", if (is.null(fl)) "another locus" else fl, ".")))
+    if (isTRUE(input$tn_sync) && !is.null(tl) && !drawable) return(NULL)
     if (!is.null(tl) && !is.null(fl) && !identical(tl, fl))
       return(div(class = "ax-status", role = "status",
         paste0("Figure locus ", fl, ". Table and export locus ", tl, ".")))
     div(class = "ax-status", role = "status",
-        "Figure, table and export show the same locus. The figure draws up to 40 trans target genes.")
+        "Figure, table and export show the same locus.")
   })
 
   output$trans_bars <- renderPlot({
@@ -1738,7 +1833,7 @@ output$gp_matrix <- renderUI({
       g_theme +
       theme(panel.grid.major.y = element_blank(),
             axis.text.y = element_text(size = 9))
-  })
+  }) |> bindCache(input$tn_loc, RELEASE_FP, sizePolicy = .exact_size)
 
   .dk <- function(h, f = 0.74) {
     m <- grDevices::col2rgb(h)
@@ -1774,50 +1869,90 @@ output$gp_matrix <- renderUI({
 
   output$sum_mod <- renderUI(.bars(mod_counts))
 
-  output$sum_trans <- renderUI({
-    ## distal targets: the selected trans fine-mapping set (stored as eQTL) plus transmap pairs
+  # ranked distinct trans target genes per locus (same counting as before:
+  # distinct target symbols per locus across all trans modalities)
+  .trans_counts <- local({
     d <- if (!is.null(trans_all) && nrow(trans_all)) trans_all[, c("locus", "target", "modality")] else NULL
     if (!is.null(d)) d$modality[d$modality == "eQTL"] <- "Trans genes"
-    if (file.exists("transmap_pairs.csv")) {
-      .tm <- read.csv("transmap_pairs.csv", stringsAsFactors = FALSE)
-      if (nrow(.tm)) d <- rbind(d, data.frame(locus = .tm$ADlocus, target = .tm$gene, modality = "Transmap", stringsAsFactors = FALSE))
-    }
+    if (!is.null(transmap_raw) && nrow(transmap_raw))
+      d <- rbind(d, data.frame(locus = transmap_raw$ADlocus, target = transmap_raw$gene, modality = "Transmap", stringsAsFactors = FALSE))
     if (!is.null(d)) d <- d[!is.na(d$target) & nzchar(d$target), , drop = FALSE]
+    d
+  })
+  output$sum_trans <- renderUI({
+    d <- .trans_counts
     if (is.null(d) || !nrow(d))
       return(div(class = "dc-note", "No trans pairs recorded in this release."))
     mods <- intersect(c("Trans genes", "Transmap", "snRNA", "pQTL", "glycoQTL", "Hotspot"), unique(d$modality))
-    cols <- c(`Trans genes` = "#c9b8e4", Transmap = "#eab3c3", snRNA = "#b3cff2", pQTL = "#f4bba6",
-              glycoQTL = "#a9d8da", Hotspot = "#e8d09e")
-    tot <- sort(vapply(split(d$target, d$locus), function(z) length(unique(z)), integer(1)), decreasing = TRUE)
+    tot <- vapply(split(d$target, d$locus), function(z) length(unique(z)), integer(1))
+    tot <- tot[order(-tot, names(tot))]                    # ties broken by locus name
     top <- names(tot)[seq_len(min(12, length(tot)))]
     mx  <- max(as.numeric(tot[top]))
-    rows <- lapply(top, function(loc) {
+    brk <- pretty(c(0, mx), 5); brk <- brk[brk <= mx * 1.02]
+    drawn <- if (is.null(trans_pairs)) integer(0) else
+      vapply(split(as.character(trans_pairs$tgt), trans_pairs$ADlocus), function(z) length(unique(z)), integer(1))
+    col1 <- if (length(mods) == 1 && mods %in% names(TMOD_COL)) unname(TMOD_COL[[mods]]) else "#4a5d6e"
+    ntch <- if (is.null(trans_pairs)) integer(0) else
+      vapply(split(as.character(trans_pairs$tgt_chr), trans_pairs$ADlocus), function(z) length(unique(z)), integer(1))
+    bt_of <- function(loc) { b <- locus_table$best[match(loc, locus_table$ADlocus)]; if (is.na(b)) NO_TIER else b }
+    bt_col <- function(loc) unname(conf_pal[[bt_of(loc)]])
+    tip_of <- function(loc) {
       sub <- d[d$locus == loc, , drop = FALSE]
-      n <- vapply(mods, function(m) length(unique(sub$target[sub$modality == m])), numeric(1))
-      ttot <- as.numeric(tot[[loc]])
-      barw <- 100 * log1p(ttot) / log1p(mx)
-      div(class = "sb-row",
-          div(class = "sb-l dc-mono", loc),
-          div(class = "sb-track",
-              lapply(mods, function(m) {
-                if (n[[m]] <= 0) return(NULL)
-                pc <- barw * n[[m]] / sum(n)
-                span(class = "sb-seg",
-                     style = sprintf("width:%.3f%%;background:%s;color:#233947", pc, cols[[m]]),
-                     if (pc > 7) format(n[[m]], big.mark = ",") else "",
-                     span(class = "sb-bub",
-                          sprintf("%s · %s trans target gene%s at %s", m,
-                                  format(n[[m]], big.mark = ","),
-                                  ifelse(n[[m]] == 1, "", "s"), loc)))
-              })),
-          div(class = "sb-n dc-mono", format(ttot, big.mark = ",")))
+      n_m <- vapply(mods, function(m) length(unique(sub$target[sub$modality == m])), integer(1))
+      ttot <- as.integer(tot[[loc]]); nd <- if (loc %in% names(drawn)) drawn[[loc]] else 0L
+      i <- match(loc, locus_registry$ADlocus)
+      paste0(loc, " \u00b7 ", if (!is.na(i)) pretty_region(locus_registry$region[i]) else "", "\n",
+             ttot, " distinct trans target genes \u00b7 best tier at the locus ", bt_of(loc),
+             if (loc %in% names(ntch)) sprintf(" on %d chromosomes", ntch[[loc]]) else "", "\n",
+             paste(sprintf("%s: %d", mods, n_m), collapse = ", "),
+             if (length(mods) > 1) " (a gene with two modalities counts once in the total)" else "", "\n",
+             sprintf("%d with autosomal coordinates (drawn in the Trans circle)", nd),
+             if (nd < ttot) sprintf(", %d on chromosome X (listed in the table)", ttot - nd) else "")
+    }
+    rows <- lapply(top, function(loc) {
+      ttot <- as.integer(tot[[loc]]); tip <- tip_of(loc)
+      tags$li(class = "xbar-row",
+        tags$button(type = "button", class = "xbar-lab dc-mono", title = tip,
+          `aria-label` = paste(gsub("\n", ". ", tip), ". Opens this locus in Trans links."),
+          onclick = sprintf("Shiny.setInputValue('sum_trans_pick','%s',{priority:'event'})", loc), loc),
+        span(class = "xbar-track", title = tip,
+             span(class = "xbar-bar", style = sprintf("width:%.2f%%;--c:%s", 100 * ttot / mx, bt_col(loc)))),
+        span(class = "xbar-n", format(ttot, big.mark = ",")))
     })
+    all_tbl <- data.frame(locus = names(tot), n = as.integer(tot),
+                          drawn = ifelse(names(tot) %in% names(drawn), drawn[names(tot)], 0L), stringsAsFactors = FALSE)
     tagList(
-      div(class = "sb-key",
-          lapply(mods, function(m)
-            span(class = "sb-ki",
-                 span(class = "sb-sw", style = sprintf("background:%s", cols[[m]])), m))),
-      div(class = "sb-wrap", rows))
+      div(class = "xbar", role = "img", `aria-label` = sprintf("Bar chart: the %d AD loci with the most distinct trans target genes, from %s (%d) down to %s (%d).",
+            length(top), top[1], tot[[top[1]]], top[length(top)], tot[[top[length(top)]]]),
+        div(class = "xbar-axis", `aria-hidden` = "true",
+            lapply(brk, function(v) span(class = "xbar-tick", style = sprintf("left:%.2f%%", 100 * v / mx), v))),
+        tags$ul(class = "xbar-rows",
+          div(class = "xbar-grid", `aria-hidden` = "true", lapply(brk, function(v) tags$i(style = sprintf("left:%.2f%%", 100 * v / mx)))),
+          rows),
+        div(class = "xbar-xt", "Distinct trans target genes")),
+      div(class = "xleg", { tb <- table(factor(vapply(top, bt_of, ""), c(TIER_SEQ, NO_TIER))); tb <- tb[tb > 0]
+        tagList(lapply(names(tb), function(k) span(class = "xleg-i", tags$i(style = sprintf("--c:%s", conf_pal[[k]])),
+          span(if (k == NO_TIER) "Unassigned" else k), tags$b(as.integer(tb[[k]])))),
+          span(class = "xleg-note", "bar color = best evidence tier at the locus; counts are loci shown")) }),
+      div(class = "xleg",
+        lapply(mods, function(m) span(class = "xleg-i", tags$i(style = sprintf("--c:%s", TMOD_COL[[m]])), span(m),
+          tags$b(sprintf("%d loci \u00b7 %s genes", length(unique(d$locus[d$modality == m])), format(length(unique(d$target[d$modality == m])), big.mark = ","))))),
+        span(class = "xleg-note", "Select a locus to open it in Trans links. Counts include targets on chromosome X; the Trans circle draws chromosomes 1\u201322.")),
+      tags$details(class = "figdata",
+        tags$summary(sprintf("Show as a table (%d loci)", nrow(all_tbl))),
+        div(class = "figdata-scroll", role = "region", tabindex = "0", `aria-label` = "Trans target genes per locus",
+          tags$table(class = "figtbl",
+            tags$thead(tags$tr(tags$th(scope = "col", "Locus"), tags$th(scope = "col", "Distinct trans target genes"),
+                               tags$th(scope = "col", "With autosomal coordinates"), tags$th(scope = "col", "On chromosome X"))),
+            tags$tbody(lapply(seq_len(nrow(all_tbl)), function(i) tags$tr(tags$td(all_tbl$locus[i]), tags$td(all_tbl$n[i]),
+                                                                        tags$td(all_tbl$drawn[i]), tags$td(all_tbl$n[i] - all_tbl$drawn[i]))))))))
+  })
+  observeEvent(input$tn_example, updateSelectInput(session, "trans_locus", selected = trans_loci_choices[[1]]))
+  observeEvent(input$sum_trans_pick, {
+    v <- input$sum_trans_pick; req(v %in% locus_registry$ADlocus)
+    updateSelectInput(session, "trans_locus", selected = v)
+    updateCheckboxInput(session, "tn_sync", value = TRUE)
+    nav_select("nav", "Trans", session = session)
   })
 
 
@@ -2128,8 +2263,8 @@ output$gp_matrix <- renderUI({
     content = function(f) {
       d <- if (!is.null(trans_all) && nrow(trans_all)) trans_all[, c("locus", "target", "modality")] else NULL
       if (!is.null(d)) d$modality[d$modality == "eQTL"] <- "Trans genes"
-      if (file.exists("transmap_pairs.csv")) {
-        .tm <- read.csv("transmap_pairs.csv", stringsAsFactors = FALSE)
+      if (!is.null(transmap_raw)) {
+        .tm <- transmap_raw
         if (nrow(.tm)) d <- rbind(d, data.frame(locus = .tm$ADlocus, target = .tm$gene, modality = "Transmap", stringsAsFactors = FALSE))
       }
       if (!is.null(d)) d <- d[!is.na(d$target) & nzchar(d$target), , drop = FALSE]
@@ -2189,7 +2324,7 @@ output$gp_matrix <- renderUI({
   # ---- P2.14 / P2.15 provenance ------------------------------------------
   .rel_lab  <- if (exists("RELEASE_LABEL")) as.character(RELEASE_LABEL) else "2026-12-10"
   .bld_lab  <- if (exists("BUILD_LABEL")) as.character(BUILD_LABEL) else "GRCh38"
-  .cite_txt <- "The Alzheimer Disease Functional Genomics (FunGen-AD) Consortium. Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling."
+  .cite_txt <- "The Alzheimer's Disease Functional Genomics (FunGen-AD) Consortium, Wang G, De Jager PL. Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling. medRxiv 2026.12.10.26370174 (2026). doi:10.64898/2026.12.10.26370174"
   .cur_q <- function() {
     v <- tryCatch(session$clientData$url_search, error = function(e) "")
     if (is.null(v) || !nzchar(v)) "none (default view)" else sub("^[?]", "", v)
@@ -2230,9 +2365,9 @@ output$gp_matrix <- renderUI({
   }
 
   .man_txt <- paste0(
-    "The Alzheimer Disease Functional Genomics (FunGen-AD) Consortium. ",
+    "The Alzheimer's Disease Functional Genomics (FunGen-AD) Consortium, Wang G, De Jager PL. ",
     "Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling. ",
-    "Manuscript in preparation, ", substr(.rel_lab, 1, 4), ".")
+    "medRxiv 2026.12.10.26370174 (2026). doi:10.64898/2026.12.10.26370174")
 
   .rel_id <- function() {
     z <- REL_CITE$zenodo_doi; s <- REL_CITE$synapse_id
@@ -2254,11 +2389,14 @@ output$gp_matrix <- renderUI({
     ver <- gsub("[^A-Za-z0-9]", "", .rel_lab)
     z <- REL_CITE$zenodo_doi; s <- REL_CITE$synapse_id
     paste0(
-      "@unpublished{fungen_xqtl_manuscript,\n",
-      "  title  = {Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling},\n",
-      "  author = {{The Alzheimer Disease Functional Genomics (FunGen-AD) Consortium}},\n",
-      "  year   = {", substr(.rel_lab, 1, 4), "},\n",
-      "  note   = {Manuscript in preparation}\n}\n\n",
+      "@article{fungen_xqtl_manuscript,\n",
+      "  title   = {Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling},\n",
+      "  author  = {{The Alzheimer's Disease Functional Genomics (FunGen-AD) Consortium} and Wang, Gao and De Jager, Philip L.},\n",
+      "  journal = {medRxiv},\n",
+      "  year    = {2026},\n",
+      "  doi     = {10.64898/2026.12.10.26370174},\n",
+      "  url     = {https://doi.org/10.64898/2026.12.10.26370174},\n",
+      "  note    = {Preprint}\n}\n\n",
       "@misc{fungen_xqtl_release_", ver, ",\n",
       "  title     = {FunGen-xQTL AD loci evidence release ", .rel_lab, "},\n",
       "  author    = {{The Alzheimer Disease Functional Genomics (FunGen-AD) Consortium}},\n",
@@ -2277,11 +2415,12 @@ output$gp_matrix <- renderUI({
     loc <- selected_locus(); if (is.null(loc)) loc <- ""
     yr <- substr(.rel_lab, 1, 4)
     z <- REL_CITE$zenodo_doi; s <- REL_CITE$synapse_id
-    man <- c("TY  - UNPB",
+    man <- c("TY  - JOUR",
              "T1  - Broad and deep dissection of Alzheimer's disease loci through integrative xQTL modeling",
-             "AU  - The Alzheimer Disease Functional Genomics (FunGen-AD) Consortium",
-             paste0("PY  - ", yr),
-             "N1  - Manuscript in preparation",
+             "AU  - The Alzheimer's Disease Functional Genomics (FunGen-AD) Consortium",
+             "AU  - Wang, Gao", "AU  - De Jager, Philip L.",
+             "JO  - medRxiv", "PY  - 2026", "DO  - 10.64898/2026.12.10.26370174", "UR  - https://doi.org/10.64898/2026.12.10.26370174",
+             "N1  - Preprint",
              "ER  - ", "")
     rel <- c("TY  - DATA",
              paste0("T1  - FunGen-xQTL AD loci evidence release ", .rel_lab),
@@ -2459,7 +2598,7 @@ output$gp_matrix <- renderUI({
     if (identical(input$tn_scope, "locus") && !is.null(input$trans_locus) && nzchar(input$trans_locus))
       it <- c(it, paste("locus", input$trans_locus))
     n_now <- tryCatch(nrow(tn_tbl_d()), error = function(e) NA_integer_)
-    if (identical(input$tn_scope, "locus") && !is.na(n_now) && n_now == 0L)
+    if (identical(input$tn_scope, "locus") && isTRUE(n_now == 0L))
       it <- c(it, "no trans target genes for this locus")
     .chips(it, "tn_reset")
   })
@@ -2635,9 +2774,9 @@ output$gp_matrix <- renderUI({
   output$dl_trans_png <- downloadHandler(
     filename = function() sprintf("%s_trans_circos.png", input$tn_loc),
     content  = function(f) {
-      grDevices::png(f, width = 1800, height = 1800, res = 200, bg = "white")
+      ragg::agg_png(f, width = 1800, height = 1800, res = 200, background = "white")
       on.exit(grDevices::dev.off(), add = TRUE)
-      trans_chord(input$tn_loc)
+      trans_chord(input$tn_loc, .tn_top())
     })
 
   output$dl_trans_svg <- downloadHandler(

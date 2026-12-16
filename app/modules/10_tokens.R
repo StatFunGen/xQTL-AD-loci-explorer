@@ -40,3 +40,25 @@ REL_CITE <- list(
   zenodo_doi = "",
   grant      = "U01AG072572"
 )
+
+# ---- shared figure design tokens (FunGen-xQTL Data Catalog) -----------------
+# Taken from the Data Catalog stylesheet (xqtl-resources site/assets/xqtl/site.css)
+# so the two sites' figures read as one family. Used by every figure here.
+XQ <- list(
+  navy = "#19354a", accent = "#3d6289", ink = "#202b35", ink2 = "#63717d", ink3 = "#5f6d79",
+  line = "#dce3e8", line2 = "#c9d3da", tint = "#f6f8fa", band = "#f4f7fa", sel = "#c2410c",
+  sans = "Figtree", mono = "IBM Plex Mono")
+# QTL modality colors, identical to the Data Catalog (--m-* tokens)
+QTL_COL <- c(eQTL = "#2a78d6", sQTL = "#eb6834", tpQTL = "#7d3c98", mQTL = "#1baf7a",
+             caQTL = "#eda100", haQTL = "#e87ba4", metQTL = "#008300", pQTL = "#6250d6",
+             glycoQTL = "#e34948", `other modalities` = "#8794a0")
+
+# Server-drawn figures use the site font (Figtree, SIL Open Font License, in
+# fonts/) through ragg, so plot text matches the page and the Data Catalog.
+local({
+  f <- file.path("fonts", c("Figtree-400.ttf", "Figtree-700.ttf"))
+  if (!"Figtree" %in% systemfonts::system_fonts()$family && all(file.exists(f)))
+    try(systemfonts::register_font("Figtree", plain = f[1], bold = f[2]), silent = TRUE)
+})
+options(shiny.useragg = TRUE)
+PLOT_FONT <- if ("Figtree" %in% c(systemfonts::registry_fonts()$family, systemfonts::system_fonts()$family)) "Figtree" else "sans"

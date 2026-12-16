@@ -384,3 +384,30 @@ ctx_cols <- function(v) {
        mod  = vapply(v, pick, character(1), 3L, USE.NAMES = FALSE))
 }
 
+
+
+# ---- genome landscape data (fixed per release) ------------------------------
+# One row per AD locus. y is -log10 P of the locus lead variant: the variant
+# row with the largest log10pval, the same row that sets lead_rsid in
+# locus_registry. Loci with no variant-level AD GWAS p-value are not drawn.
+LAND_DF <- local({
+  o <- chr_offsets; r <- locus_registry
+  lt <- locus_table[match(r$ADlocus, locus_table$ADlocus), , drop = FALSE]
+  lp <- tapply(suppressWarnings(as.numeric(dat$log10pval)), as.character(dat$ADlocus),
+               function(v) if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE))
+  d <- data.frame(
+    ADlocus = as.character(r$ADlocus),
+    chr = sub("^chr", "", as.character(r$chr)),
+    start = as.numeric(r$start), end = as.numeric(r$end),
+    pos = (as.numeric(r$start) + as.numeric(r$end)) / 2,
+    y = unname(lp[as.character(r$ADlocus)]),
+    rsid = as.character(r$lead_rsid),
+    tier = lt$best, ng = lt$n_genes, gene = lt$top_gene, n_tied = lt$n_tied,
+    stringsAsFactors = FALSE)
+  d <- d[d$chr %in% CHR_ORD & !is.na(d$y), , drop = FALSE]
+  d$x <- d$pos + o$off[match(d$chr, o$chr)]
+  d$tier <- factor(ifelse(is.na(d$tier), "No tier", d$tier), levels = c(TIER_SEQ, "No tier"))
+  d
+})
+LAND_N_ALL <- nrow(locus_registry)
+LAND_GWS <- -log10(5e-8)

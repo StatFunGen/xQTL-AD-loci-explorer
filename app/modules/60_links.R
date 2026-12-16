@@ -107,6 +107,20 @@ g_theme <- g_theme + theme(
   legend.box.background = element_rect(fill = PAPER, colour = NA),
   strip.background      = element_rect(fill = PAPER, colour = NA),
   strip.text            = element_text(colour = MUTE))
+# Data Catalog look for every ggplot figure: navy titles, blue-grey text,
+# light dashed horizontal gridlines only
+g_theme <- g_theme + theme(
+  text = element_text(family = PLOT_FONT),
+  plot.background  = element_rect(fill = "#ffffff", colour = NA),
+  panel.background = element_rect(fill = "#ffffff", colour = NA),
+  panel.grid.major.x = element_blank(),
+  panel.grid.major.y = element_line(colour = XQ$line, linewidth = 0.35, linetype = "22"),
+  axis.text  = element_text(colour = XQ$ink2, size = 12),
+  axis.title = element_text(colour = XQ$ink2, size = 12.5),
+  plot.title = element_text(colour = XQ$navy, face = "bold", size = 14),
+  legend.text  = element_text(colour = XQ$ink2, size = 12),
+  legend.title = element_text(colour = XQ$ink, size = 12),
+  strip.text   = element_text(colour = XQ$navy, face = "bold", size = 12.5))
 
 # chr2:127805598-128187321 -> chr2:127,805,598-128,187,321
 pretty_region <- function(r) {
